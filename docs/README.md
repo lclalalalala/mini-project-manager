@@ -1,6 +1,6 @@
 # Mini Project Manager 研究文档
 
-> 状态：预研完成，应用本体尚未实现。
+> 状态：MVP 已实现。数据 canonical 为同目录 JSON；Gantt 复用 DHTMLX Gantt Community Edition 10.1.1（MIT），导出使用 SheetJS（Apache-2.0）。
 
 ## 研究问题
 
@@ -17,14 +17,14 @@
 
 | 能力 | 选型 |
 | --- | --- |
-| Gantt、层级、里程碑、依赖 | DHTMLX Gantt Community Edition |
+| Gantt、层级、里程碑、依赖 | DHTMLX Gantt Community Edition 10.1.1（MIT） |
 | Kanban 拖拽 | SortableJS + 自定义列与卡片 DOM |
 | 任务列表 | MVP 使用原生 HTML table/tree |
 | 数据校验 | Zod 或 Zod Mini |
 | 开发与构建 | TypeScript + Vite + vite-plugin-singlefile |
 | 唯一持久化数据 | 同目录 `project-data.json` |
 | JSON 解析 | 浏览器原生 `JSON.parse` |
-| 导出 | CSV + Excel `.xlsx` |
+| 导出 | CSV + Excel `.xlsx`（SheetJS，Apache-2.0） |
 
 推荐理由：
 
@@ -61,14 +61,13 @@
 | [MVP 蓝图](./mvp-plan.md) | 第一阶段范围、第二阶段范围、非目标、实施顺序、验收标准、风险 |
 | [参考资料](./references.md) | 预研涉及的官方文档与核验提醒 |
 
-## 下一阶段
+## 已落地范围
 
-先做一个纵向 PoC，而不是直接铺开三个视图：
-
-1. 准备 `project-manager.html` 与 `project-data.json`，放入 3 个示例任务；
-2. 用文件选择器读取 JSON，完成解析、schema 校验和依赖图校验；
-3. 用同一个 Store 渲染任务列表与 Kanban；
-4. 接入 Gantt，确认里程碑与依赖能正确显示；
-5. 在断网状态下用 `file://` 打开，选择 JSON，完成新增、拖动、保存和重新打开验证。
-6. 导出 CSV 和 `.xlsx`，检查中文、依赖、换行和公式注入。
+1. `dist/project-manager.html` 单文件应用与同目录 `project-data.json`；
+2. 文件选择器、IndexedDB handle 记忆、按会话重新授权；
+3. 任务树、Kanban、DHTMLX 甘特图共享同一个 `ProjectStore`；
+4. 依赖 FS/SS/FF/SF、自然日/工作日 lag、级联删除和 summary 自动汇总；
+5. Chromium 写回同一 JSON，revision 冲突阻止覆盖；
+6. CSV 和 `.xlsx` 导出；
+7. `file://` 离线 smoke test，运行时 0 个外部网络请求。
 

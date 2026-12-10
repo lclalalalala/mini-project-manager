@@ -382,7 +382,7 @@ YAML 的优势是注释和多行文本，但缩进、隐式类型和注释保留
 4. `timezone` 只用于显示，还是参与日期计算；
 5. revision 是否足够，还是需要 hash/lastModified 一起参与冲突检测；
 6. 文件体积上限与附件策略；
-7. Excel 导出使用 SheetJS 还是 ExcelJS，以及体积/许可证取舍。
+7. ~~Excel 导出使用 SheetJS 还是 ExcelJS，以及体积/许可证取舍。~~ 已采用 SheetJS 0.18.5（Apache-2.0）。
 
 建议在 MVP 编码前先确定 1—2，并写入测试用例。
 

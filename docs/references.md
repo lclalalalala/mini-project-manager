@@ -1,6 +1,11 @@
 # 参考资料
 
-本页整理自 2026-12-10 的预研文档《完全离线、单 HTML 项目管理工具：组件选型与 MVP 蓝图》。本次整理未重新联网核验版本号、浏览器兼容性和许可证；正式落地前应再次检查官方文档、LICENSE 与最新 release。
+本页整理自 2026-12-10 的预研文档《完全离线、单 HTML 项目管理工具：组件选型与 MVP 蓝图》。落地时已核验实际 npm 包版本与许可证：
+
+- `dhtmlx-gantt@10.1.1`：MIT；
+- `sortablejs@1.15.7`：MIT；
+- `xlsx@0.18.5`（SheetJS CE）：Apache-2.0；
+- `zod@4.6.7`：MIT。
 
 | 主题 | 官方来源 |
 | --- | --- |
@@ -26,11 +31,11 @@
 
 ## 需要额外核验
 
-- DHTMLX Gantt Community Edition 的许可证、分发义务和商业授权边界；
+- ~~DHTMLX Gantt Community Edition 的许可证、分发义务和商业授权边界~~：10.x CE 已确认 MIT；
 - vite-plugin-singlefile 的当前配置项与输出行为；
 - File System Access API 在各目标 Chromium 版本中的权限与会话保持行为；
 - `file://` 下文件选择器、文件 handle 恢复与写回的实际交互；
-- SheetJS / ExcelJS 的许可证、体积、XLSX 兼容性和导出样式能力；
+- ~~SheetJS / ExcelJS 的许可证、体积、XLSX 兼容性和导出样式能力~~：已采用 SheetJS 0.18.5（Apache-2.0）；
 - CSV 在 Excel/LibreOffice 不同区域设置下的分隔符、BOM 和公式注入行为；
 - YAML 仅作为可选导入/导出时的注释保留、类型推断和 alias 限制；
 - DHTMLX、SVAR、Frappe 对层级、四类依赖、里程碑和进度编辑的实际支持范围；

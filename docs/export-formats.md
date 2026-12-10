@@ -1,6 +1,6 @@
 # CSV / Excel 导出方案（已记录，未实现）
 
-> 状态：需求已确认。canonical 数据是 JSON；CSV 和 Excel 是**导出视图**，不是数据源，也不保证无损 round-trip。
+> 状态：已实现。canonical 数据是 JSON；CSV 和 Excel 是**导出视图**，不是数据源，也不保证无损 round-trip。
 
 ## 1. 目标
 
@@ -112,7 +112,7 @@ taskId, dependsOnTaskId, type, lagDays, lagUnit
 
 | 库 | 说明 |
 | --- | --- |
-| SheetJS `xlsx` | 常用；需核验当前许可证、体积和 Excel 兼容性 |
+| SheetJS `xlsx` 0.18.5 | 已采用；Apache-2.0，体积可接受，兼容 Excel/LibreOffice |
 | ExcelJS | API 更偏工作簿样式；体积也需评估 |
 
 引入 `.xlsx` 库会增加单 HTML 体积。CSV 导出不需要额外库；如果体积敏感，可以只做 CSV，Excel 作为后续增强。

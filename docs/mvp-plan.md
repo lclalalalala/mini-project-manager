@@ -155,7 +155,7 @@ MVP 完成需要同时满足：
 
 | 风险 | 等级 | 缓解 |
 | --- | --- | --- |
-| DHTMLX CE 许可证与分发义务 | 高 | 落地前核验 LICENSE；必要时换组件或购买授权 |
+| DHTMLX CE 许可证与分发义务 | 已缓解 | 10.1.1 CE 为 MIT；构建产物附带 notices 和 licenses |
 | File System Access API 兼容性 | 中 | 下载回退 + 明确提示 |
 | 用户需重新连接数据文件 | 中 | IndexedDB handle + 清晰重连入口 |
 | 外部编辑与浏览器修改冲突 | 高 | revision/hash 检测 + 阻止覆盖 |
@@ -166,7 +166,7 @@ MVP 完成需要同时满足：
 | Gantt 可访问性不足 | 中 | 单独实测，提供列表替代操作 |
 | summary 加权规则未验证 | 中 | 先写测试，确认按工期加权符合预期 |
 | CSV 公式注入 | 中 | 导出时转义公式样单元格 |
-| XLSX 库体积/许可证 | 中 | CSV 优先；核验 SheetJS/ExcelJS |
+| XLSX 库体积/许可证 | 已缓解 | 采用 SheetJS 0.18.5（Apache-2.0）；单 HTML 约 1.8 MB |
 
 ## 8. 编码前必须确认
 
@@ -174,10 +174,10 @@ MVP 完成需要同时满足：
 2. summary 进度加权时，无工期子任务按 1 天计是否符合预期；
 3. `lagUnit` 的 working 是否与工期展示使用同一套周末/节假日规则；
 4. revision 是否足够，还是需要 hash/lastModified；
-5. DHTMLX CE 的许可证是否可用于目标分发方式；
+5. ~~DHTMLX CE 的许可证是否可用于目标分发方式~~：10.x CE 已确认 MIT；
 6. 目标浏览器矩阵与最低版本；
 7. HTML 体积预算和最大任务量；
-8. Excel 导出使用 SheetJS 还是 ExcelJS。
+8. ~~Excel 导出使用 SheetJS 还是 ExcelJS~~：已采用 SheetJS 0.18.5。
 
 ## 9. 最终判断
 

@@ -2,7 +2,7 @@
 
 一个完全离线、双击即可运行的 HTML 项目管理工具。应用是一个 HTML 文件，项目数据保存在同目录的 JSON 文件中，支持任务列表、Kanban、Gantt、里程碑、依赖关系与进度追踪。
 
-> 当前处于预研完成、待实现阶段；数据方案为 HTML + 同目录 JSON，支持 CSV / Excel 导出。
+> 当前已完成 MVP：单 HTML 应用 + 同目录 JSON，支持任务树、Kanban、DHTMLX 甘特图、依赖、自动汇总与 CSV / Excel 导出。
 
 ## 目标
 
@@ -17,23 +17,43 @@
 
 ## 技术方向
 
-预研结论采用方案 A：
+预研结论采用方案 A，并已按实际依赖落地：
 
-- Gantt：DHTMLX Gantt Community Edition
+- Gantt：DHTMLX Gantt Community Edition 10.1.1（MIT）
 - Kanban：SortableJS + 自定义 DOM
 - 任务列表：原生 HTML table/tree
-- 校验：Zod / Zod Mini
+- 校验：Zod 4
 - 构建：TypeScript + Vite + vite-plugin-singlefile
 - JSON 解析：浏览器原生 `JSON.parse`
 - 唯一数据源：同目录 `project-data.json`
-- 导出：CSV + Excel `.xlsx`
+- 导出：CSV + Excel `.xlsx`（SheetJS Community Edition，Apache-2.0）
 
 详细论证见 [研究文档](./docs/README.md)。
 功能范围见 [功能需求清单](./docs/requirements.md)。
 
 ## 快速开始
 
-应用实现后，双击 HTML，选择同目录的 `project-data.json` 即可开始；无需安装依赖或启动服务。
+直接使用构建产物：
+
+```bash
+npm install
+npm run build
+open dist/project-manager.html
+```
+
+双击 `dist/project-manager.html`，选择同目录的 `dist/project-data.json` 即可试用示例项目；无需安装依赖或启动服务。也可以打开 `dist/project-manager.html` 后点击“载入示例”。
+
+开发模式：
+
+```bash
+npm run dev
+```
+
+离线 smoke test（需要本机 Chromium；macOS 上需在沙箱外执行）：
+
+```bash
+npm run test:smoke
+```
 
 浏览器不会自动读取同目录文件。首次需要选择一次数据文件；之后打开 HTML 会默认尝试恢复上次的 JSON，Chromium 有权限时直接加载，否则点击一次重新授权（也可在提示中选择“每次访问都允许”）。若要求完全零点击，需要本地 helper（见 [离线保存与导出](./docs/offline-save.md)）。
 
@@ -43,7 +63,11 @@
 .
 ├── README.md
 ├── docs/          # 预研、架构、数据模型、导出与 MVP 蓝图
-└── .gitignore
+├── src/           # TypeScript 应用与三个视图
+├── scripts/       # 单文件重命名、离线字体清理、smoke test
+├── examples/      # 示例项目 JSON
+├── dist/          # 构建产物（project-manager.html + project-data.json + licenses）
+└── THIRD_PARTY_NOTICES.md
 ```
 
 ## 开发约定
@@ -60,5 +84,6 @@
 - [x] 初始化仓库
 - [x] 完成完全离线 HTML + JSON 方案预研
 - [x] 完成组件选型与 MVP 蓝图
-- [ ] 实现 HTML + JSON 应用
-- [ ] 实现 CSV / Excel 导出
+- [x] 实现 HTML + JSON 应用
+- [x] 实现 CSV / Excel 导出
+- [x] 通过 `file://` 离线 smoke test（0 个外部网络请求）

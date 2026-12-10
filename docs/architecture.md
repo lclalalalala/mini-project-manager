@@ -30,13 +30,13 @@
 
 | 层 | 选型 | 作用 |
 | --- | --- | --- |
-| Gantt | DHTMLX Gantt Community Edition | 时间轴、层级任务、里程碑、四类依赖、进度、拖拽与内联编辑 |
+| Gantt | DHTMLX Gantt Community Edition 10.1.1（MIT） | 时间轴、层级任务、里程碑、四类依赖、进度 |
 | Kanban | SortableJS + 自定义 DOM | 同列排序、跨列移动，事件回写 `status` 与 `order` |
 | 任务列表 | 原生 HTML table/tree | MVP 的增删改、层级展开与折叠 |
 | 校验 | Zod / Zod Mini | JSON 解析后的对象结构校验与清晰的错误信息 |
 | 构建 | TypeScript + Vite + vite-plugin-singlefile | 类型约束、开发体验、单 HTML 应用输出 |
 | 数据 | 同目录 `project-data.json` | 唯一 canonical 项目数据 |
-| 导出 | 原生 CSV + SheetJS/ExcelJS（待选） | CSV / Excel 快照导出 |
+| 导出 | 原生 CSV + SheetJS 0.18.5（Apache-2.0） | CSV / Excel 快照导出 |
 
 ### 2.1 需求判定
 
@@ -110,7 +110,7 @@ Tabulator 能提供嵌套数据树、展开收起、筛选排序和行内编辑�
 - 不要把 DHTMLX 的 `data[]` / `links[]` 当作项目的长期存储格式；
 - 使用 `DhtmlxAdapter` 在 canonical task 与组件数据之间转换；
 - 组件事件必须转换为 `ProjectStore` 命令，而不是直接改组件内部对象；
-- **许可证与分发义务必须在落地前核验**，尤其是对外分发单 HTML 的场景。
+- **许可证已核验**：DHTMLX Gantt 10.x Community Edition 使用 MIT 许可证；构建产物附带 `THIRD_PARTY_NOTICES.md` 与 `licenses/` 目录。
 
 ### 4.2 SVAR
 
