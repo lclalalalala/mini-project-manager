@@ -55,6 +55,8 @@ let renderedView: ViewId | null = null;
 let saveChain: Promise<void> = Promise.resolve();
 let conflictOpen = false;
 let documentEpoch = 0;
+let reloadInFlight = false;
+let restoreToken = 0;
 
 void boot();
 
@@ -152,8 +154,11 @@ function bindEvents(): void {
 
 async function restoreLastFile(): Promise<void> {
   const restoreEpoch = documentEpoch;
+  const restoreAttempt = restoreToken;
+  const restoreIsCurrent = (): boolean =>
+    documentEpoch === restoreEpoch && restoreToken === restoreAttempt;
   const handle = await loadHandle();
-  if (documentEpoch !== restoreEpoch) return;
+  if (!restoreIsCurrent()) return;
   if (!handle) {
     showWelcome();
     updateStatusBar();
@@ -166,14 +171,14 @@ async function restoreLastFile(): Promise<void> {
   } catch {
     state = "unavailable";
   }
-  if (documentEpoch !== restoreEpoch) return;
+  if (!restoreIsCurrent()) return;
 
   if (state === "granted") {
     try {
       const text = await readHandle(handle);
-      if (documentEpoch !== restoreEpoch) return;
+      if (!restoreIsCurrent()) return;
       const document = parseProjectText(text);
-      if (documentEpoch !== restoreEpoch) return;
+      if (!restoreIsCurrent()) return;
       activateDocument(document, {
         handle,
         name: handle.name,
@@ -184,7 +189,7 @@ async function restoreLastFile(): Promise<void> {
       showToast(`已恢复 ${handle.name}`);
       return;
     } catch (error) {
-      if (documentEpoch !== restoreEpoch) return;
+      if (!restoreIsCurrent()) return;
       fileHandle = handle;
       fileName = handle.name;
       permission = state;
@@ -211,6 +216,10 @@ async function restoreLastFile(): Promise<void> {
   updateStatusBar();
 }
 
+function cancelPendingRestore(): void {
+  restoreToken += 1;
+}
+
 async function reconnectHandle(): Promise<void> {
   if (!fileHandle) {
     await openProject();
@@ -226,6 +235,7 @@ async function reconnectHandle(): Promise<void> {
     }
 
     if (store) {
+      autoSaveBlocked = false;
       hideBanner();
       updateStatusBar();
       showToast("已重新获得文件访问权限");
@@ -250,6 +260,7 @@ async function reconnectHandle(): Promise<void> {
 }
 
 async function openProject(): Promise<void> {
+  cancelPendingRestore();
   if (dirty && !(await confirmDiscard("打开其他文件"))) return;
   const openEpoch = documentEpoch;
   try {
@@ -300,12 +311,17 @@ async function openProject(): Promise<void> {
 }
 
 async function createProject(): Promise<void> {
+  cancelPendingRestore();
   if (dirty && !(await confirmDiscard("新建项目"))) return;
   const createEpoch = documentEpoch;
   const document = createEmptyDocument();
   try {
     if (canUseSavePicker()) {
       const handle = await pickSaveFile(suggestedJsonName(document));
+      if (documentEpoch !== createEpoch) {
+        showToast("文档已切换，已取消新建项目");
+        return;
+      }
       await writeHandle(handle, toStoredDocument(document));
       let state = await queryPermission(handle);
       if (state === "prompt") {
@@ -348,6 +364,7 @@ async function createProject(): Promise<void> {
 }
 
 async function loadDemo(): Promise<void> {
+  cancelPendingRestore();
   const demoEpoch = documentEpoch;
   if (dirty && !(await confirmDiscard("载入示例"))) return;
   if (documentEpoch !== demoEpoch) return;
@@ -373,7 +390,7 @@ function activateDocument(
   }
 ): void {
   documentEpoch += 1;
-  document.querySelector<HTMLDialogElement>("#task-dialog")?.close();
+  closeApplicationDialogs();
   unsubscribeStore?.();
   unsubscribeStore = null;
   store = new ProjectStore(projectDocument);
@@ -391,6 +408,12 @@ function activateDocument(
   populateTagFilter();
   syncFilterControls();
   renderAll();
+}
+
+function closeApplicationDialogs(): void {
+  for (const id of ["task-dialog", "confirm-dialog", "project-dialog", "conflict-dialog"]) {
+    document.querySelector<HTMLDialogElement>(`#${id}`)?.close();
+  }
 }
 
 function onDocumentChanged(): void {
@@ -510,9 +533,10 @@ function openNewTask(status: TaskStatus, parentId: string | null = null): void {
 
 async function deleteTask(taskId: string): Promise<void> {
   if (!store) return;
-  const task = store.getTask(taskId);
+  const deleteStore = store;
+  const task = deleteStore.getTask(taskId);
   if (!task) return;
-  const descendants = getDescendantIds(store.snapshot, taskId);
+  const descendants = getDescendantIds(deleteStore.snapshot, taskId);
   const total = descendants.length + 1;
   const confirmed = await confirmAction({
     title: "删除任务",
@@ -523,7 +547,8 @@ async function deleteTask(taskId: string): Promise<void> {
     danger: true
   });
   if (!confirmed) return;
-  store.deleteTaskCascade(taskId);
+  if (store !== deleteStore) return;
+  deleteStore.deleteTaskCascade(taskId);
   showToast(total > 1 ? `已删除 ${total} 个任务` : "任务已删除");
 }
 
@@ -546,6 +571,7 @@ function saveProject(allowPrompt: boolean): Promise<void> {
 
 async function doSave(allowPrompt: boolean): Promise<void> {
   if (!store) return;
+  if (reloadInFlight) return;
   if (!fileHandle) {
     if (allowPrompt) await saveAs();
     return;
@@ -605,6 +631,7 @@ async function doSave(allowPrompt: boolean): Promise<void> {
       autoSaveBlocked = true;
       await showConflict(error);
     } else if (!isAbortError(error)) {
+      autoSaveBlocked = true;
       showToast(`保存失败：${errorMessage(error)}`, "error");
       if ((error as Error)?.name === "NotAllowedError") {
         showBanner("需要文件写入权限", `请授权访问 “${fileName}” 后重试。`, true);
@@ -621,7 +648,7 @@ async function doSave(allowPrompt: boolean): Promise<void> {
 
 function scheduleAutoSave(): void {
   window.clearTimeout(saveTimer);
-  if (!store || !fileHandle || autoSaveBlocked) return;
+  if (!store || !fileHandle || autoSaveBlocked || reloadInFlight) return;
   saveTimer = window.setTimeout(() => {
     if (!store || !fileHandle || !dirty || autoSaveBlocked) return;
     if (saving) {
@@ -652,7 +679,7 @@ async function ensurePermission(
 }
 
 async function saveAs(): Promise<void> {
-  if (!store || saving) return;
+  if (!store || saving || reloadInFlight) return;
   const saveStore = store;
   const saveEpoch = documentEpoch;
   const document = saveStore.snapshot;
@@ -740,20 +767,28 @@ async function reloadFromFile(): Promise<void> {
     showToast("正在保存，请稍后再重新加载");
     return;
   }
-  if (dirty) {
-    const confirmed = await confirmAction({
-      title: "重新加载文件",
-      message: "磁盘上的版本会覆盖当前内容；未保存修改将丢失。",
-      confirmLabel: "重新加载",
-      danger: true
-    });
-    if (!confirmed) return;
-  }
-  const reloadStore = store;
-  const reloadHandle = fileHandle;
-  const reloadEpoch = documentEpoch;
-  const reloadGeneration = reloadStore.generation;
+  reloadInFlight = true;
+  window.clearTimeout(saveTimer);
   try {
+    if (dirty) {
+      const confirmed = await confirmAction({
+        title: "重新加载文件",
+        message: "磁盘上的版本会覆盖当前内容；未保存修改将丢失。",
+        confirmLabel: "重新加载",
+        danger: true
+      });
+      if (!confirmed) return;
+    }
+    if (saving) {
+      showToast("正在保存，请稍后再重新加载");
+      return;
+    }
+    const reloadStore = store;
+    const reloadHandle = fileHandle;
+    if (!reloadStore || !reloadHandle) return;
+    const reloadEpoch = documentEpoch;
+    const reloadGeneration = reloadStore.generation;
+    closeApplicationDialogs();
     const state = await ensurePermission(reloadHandle, true);
     if (store !== reloadStore || fileHandle !== reloadHandle || documentEpoch !== reloadEpoch) return;
     const text = await readHandle(reloadHandle);
@@ -775,6 +810,9 @@ async function reloadFromFile(): Promise<void> {
     showToast(`已重新加载 ${name}`);
   } catch (error) {
     if (!isAbortError(error)) await showError("重新加载失败", error);
+  } finally {
+    reloadInFlight = false;
+    if (dirty) scheduleAutoSave();
   }
 }
 
@@ -789,17 +827,27 @@ function isCurrentSave(
 async function showConflict(error: ProjectConflictError): Promise<void> {
   if (conflictOpen) return;
   conflictOpen = true;
+  let reloading = false;
   try {
     const choice = await conflictChoice(error.currentRevision);
     if (choice === "reload") {
-      if (!fileHandle) return;
+      if (!store || !fileHandle) return;
+      reloading = true;
+      reloadInFlight = true;
+      window.clearTimeout(saveTimer);
+      closeApplicationDialogs();
       const reloadStore = store;
       const handle = fileHandle;
       const reloadEpoch = documentEpoch;
+      const reloadGeneration = reloadStore.generation;
       const state = await ensurePermission(handle, true);
       if (store !== reloadStore || fileHandle !== handle || documentEpoch !== reloadEpoch) return;
       const text = await readHandle(handle);
       if (store !== reloadStore || fileHandle !== handle || documentEpoch !== reloadEpoch) return;
+      if (reloadStore.generation !== reloadGeneration) {
+        showToast("重新加载期间项目已修改，已取消；当前修改仍保留在内存中");
+        return;
+      }
       const document = parseProjectText(text);
       activateDocument(document, {
         handle,
@@ -822,6 +870,10 @@ async function showConflict(error: ProjectConflictError): Promise<void> {
     if (!isAbortError(error)) await showError("处理保存冲突失败", error);
   } finally {
     conflictOpen = false;
+    if (reloading) {
+      reloadInFlight = false;
+      if (dirty) scheduleAutoSave();
+    }
   }
 }
 
@@ -897,7 +949,8 @@ function openProjectSettings(): void {
     return;
   }
   const dialog = byId<HTMLDialogElement>("project-dialog");
-  const document = store.snapshot;
+  const settingsStore = store;
+  const document = settingsStore.snapshot;
   dialog.innerHTML = `
     <form class="dialog-form" id="project-settings-form" novalidate>
       <header class="dialog-head">
@@ -941,7 +994,8 @@ function openProjectSettings(): void {
       return;
     }
     try {
-      store?.updateProject({ title, timezone: timezone || document.project.timezone });
+      if (store !== settingsStore) return;
+      settingsStore.updateProject({ title, timezone: timezone || document.project.timezone });
       dialog.close();
       showToast("项目设置已保存");
     } catch (error) {
