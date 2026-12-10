@@ -1864,6 +1864,7 @@ output {
   background: var(--danger);
   opacity: 0.9;
   pointer-events: none;
+  transform: translateX(-50%);
 }
 
 .mpm-today-line::before {
