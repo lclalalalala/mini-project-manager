@@ -36,6 +36,7 @@ start
 end
 durationDays
 priority
+assignee
 tags
 notes
 dependsOn
@@ -86,7 +87,7 @@ CSV 被 Excel 打开时，以 `=`, `+`, `-`, `@`, Tab, CR 开头的单元格可�
 
 ```text
 id, key, title, type, parentId, order, status, progress,
-start, end, durationDays, priority, tags, notes
+start, end, durationDays, priority, assignee, tags, notes
 ```
 
 `Dependencies` 列：

@@ -38,6 +38,7 @@ interface ProjectTask {
   durationDays?: number;
   dependsOn: Dependency[];
   priority?: "P0" | "P1" | "P2" | "P3";
+  assignee?: string;
   notes?: string;
   tags?: string[];
 }
@@ -75,6 +76,7 @@ interface ProjectDocument {
 | `dependsOn` | 当前任务依赖的前置任务 |
 | `dependsOn[].lagDays` | 依赖延迟量 |
 | `dependsOn[].lagUnit` | `calendar`（自然日，默认）或 `working`（工作日） |
+| `assignee` | 负责人姓名或团队名，自由文本；可选 |
 | `extensions` | 未知或实验性字段的隔离区 |
 
 `workingDays` 是 UI 派生值，默认排除周六/周日，不写入 canonical JSON。
