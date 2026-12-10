@@ -6,7 +6,7 @@
 
 - 双击单个 HTML 文件即可运行，不需要 Server；
 - 支持任务列表、Todo/Kanban、Gantt、里程碑、依赖关系和进度；
-- 项目数据与应用代码在同一个文件中；
+- 应用是单个 HTML 文件，项目数据是同目录的 `project-data.yaml`；
 - 人类可以查看和编辑数据，Agent 可以在稳定边界内修改数据；
 - 项目文件可复制、归档、版本控制和离线分发。
 
@@ -15,12 +15,15 @@
 - 运行时不访问 CDN、字体服务、图片服务或任何外部接口；
 - 不使用需要 Server 的路由、API 或数据库；
 - 核心功能在 `file://` 下可用；
-- 单 HTML 构建产物不产生外部 JavaScript、CSS、字体或图片文件；
-- 保存能力受浏览器安全模型限制，不能假设可以静默覆盖原文件。
+- HTML 应用不产生外部 JavaScript、CSS、字体或图片文件；
+- YAML 数据文件必须与 HTML 一起分发，但由用户显式选择后才能读取或写回；
+- 保存能力受浏览器安全模型限制，不能假设可以静默发现同目录文件。
 
 ### 1.3 边界说明
 
 “完全离线”指**运行时完全离线**。开发阶段仍允许使用 npm、TypeScript、Vite 和测试工具；这些依赖必须在构建时被内联或消除。
+
+应用不再是“应用 + 数据同一个文件”，而是“一个 HTML 应用 + 一个同目录 YAML 数据文件”。浏览器不能通过相对路径自动读取同目录文件：在 Chromium 中，`fetch('./project-data.yaml')` 在 `file://` 下会被拦截；必须通过文件选择器或 File System Access API 获得用户授权。
 
 ## 2. 推荐技术组合
 
@@ -29,9 +32,10 @@
 | Gantt | DHTMLX Gantt Community Edition | 时间轴、层级任务、里程碑、四类依赖、进度、拖拽与内联编辑 |
 | Kanban | SortableJS + 自定义 DOM | 同列排序、跨列移动，事件回写 `status` 与 `order` |
 | 任务列表 | 原生 HTML table/tree | MVP 的增删改、层级展开与折叠 |
-| 校验 | Zod / Zod Mini | JSON 结构校验与清晰的错误信息 |
-| 构建 | TypeScript + Vite + vite-plugin-singlefile | 类型约束、开发体验、单 HTML 输出 |
-| 数据 | 单个 `application/json` script 块 | 唯一 canonical 项目数据 |
+| 校验 | Zod / Zod Mini | YAML 转换后的对象结构校验与清晰的错误信息 |
+| 构建 | TypeScript + Vite + vite-plugin-singlefile | 类型约束、开发体验、单 HTML 应用输出 |
+| 数据 | 同目录 `project-data.yaml` | 唯一 canonical 项目数据 |
+| YAML 解析 | `yaml`（优先）或 `js-yaml` | 读取、序列化与校验 |
 
 ### 2.1 需求判定
 
@@ -39,18 +43,29 @@
 | --- | --- | --- |
 | 完全离线、无 CDN | 可满足 | 构建阶段内联 |
 | 双击 HTML、无需 Server | 可满足 | 必须做 `file://` smoke test |
-| 软件和数据同一 HTML | 可满足 | 唯一 JSON 数据块 |
+| HTML 应用 + 同目录 YAML | 可满足（需用户选择） | 不能自动发现同目录文件 |
 | Gantt、依赖、里程碑、层级、进度 | 可满足 | 依赖 DHTMLX CE |
 | Kanban/Todo 拖拽 | 可满足 | SortableJS |
-| Agent 稳定修改 | 可满足 | marker + JSON + `schemaVersion` |
+| Agent 稳定修改 | 可满足 | YAML + revision + `schemaVersion` |
 | 静默覆盖原文件 | 不可满足 | 浏览器安全模型不允许 |
 | 用户授权后覆盖 | Chromium 可满足 | File System Access API |
 | Firefox/Safari 保存 | 需要改造 | 下载新 HTML 副本 |
 | 自动排期、关键路径、资源负载 | 需要改造或商业版 | 不进入 MVP |
 
+### 2.2 为什么调整为 YAML sidecar
+
+| 原因 | 说明 |
+| --- | --- |
+| 不能安全改自身 HTML | 浏览器不允许页面静默重写自己的源文件；授权写回 HTML 也会带来序列化与运行时 DOM 污染 |
+| 人类/Agent 编辑更直接 | YAML 可读性好，支持注释、多行文本和版本控制 diff |
+| 数据与代码解耦 | HTML 只负责应用逻辑，YAML 只负责项目数据，升级应用时不必重写数据 |
+| 保存边界更清晰 | 用户选择 YAML 后，应用只写数据文件，不碰自身代码 |
+
+代价是分发从“一个文件”变成“HTML + YAML 两个文件”，并且每次新会话通常需要重新连接数据文件。
+
 ## 3. 五套候选组合
 
-| 方案 | 组件组合 | 覆盖 | 单文件成本 | 结论 |
+| 方案 | 组件组合 | 覆盖 | 成本 | 结论 |
 | --- | --- | --- | --- | --- |
 | A 平衡型 | DHTMLX CE + SortableJS + 原生树 + Zod + Vite singlefile | 完全满足 | 低—中 | 最推荐 |
 | B UI 优先 | SVAR Svelte Gantt OSS + SortableJS + Svelte + Zod | 核心满足 | 中 | 适合统一 Svelte 技术栈 |
@@ -66,7 +81,7 @@ Kanban 的核心逻辑很小：
 按 status 分组 → 渲染任务卡 → 跨列拖动 → 更新 task.status / order
 ```
 
-SortableJS 已经覆盖同列排序、跨列移动和事件输出。完整 Kanban 套件通常还会引入自己的 board/card/store 模型，增加 canonical JSON 与组件内部状态不一致的风险。
+SortableJS 已经覆盖同列排序、跨列移动和事件输出。完整 Kanban 套件通常还会引入自己的 board/card/store 模型，增加 canonical YAML 与组件内部状态不一致的风险。
 
 ### 3.2 为什么 MVP 不引入 Tabulator
 
@@ -102,17 +117,18 @@ SVAR OSS core 可覆盖 summary task、milestone、四类依赖、层级、拖�
 
 MVP 使用原生 table、缩进、展开按钮和受控编辑即可。树形交互需要额外关注键盘操作与 `aria-expanded`，不要只实现鼠标点击。
 
-## 5. 单 HTML 运行架构
+## 5. HTML + YAML 运行架构
 
 ```text
-project.html
-├─ <style>                         内联样式
-├─ <script id="project-data"
-│          type="application/json"> canonical 项目数据
-└─ <script type="module">          内联应用代码
+project-manager.html                  project-data.yaml
+├─ <style> 内联样式                    ├─ schemaVersion
+├─ <script type="module"> 内联应用      ├─ revision / updatedAt
+└─ 无项目数据                           ├─ project
+        │                               └─ tasks[]
         │
+        │ 用户选择 YAML 文件 / 重新授权 handle
         ▼
-  JSON.parse
+  File.text() → YAML.parse
         ▼
   schemaVersion 检查 → migration → Zod 校验 → 图校验
         ▼
@@ -120,37 +136,37 @@ project.html
         ├─ TaskTreeView
         ├─ KanbanView
         └─ GanttView
+        │
+        ▼
+  用户授权后写回 YAML / 下载新 YAML
 ```
 
-### 5.1 数据区
+### 5.1 数据文件
 
-```html
-<!-- PROJECT_DATA_BEGIN -->
-<script type="application/json" id="project-data">
-{
-  "schemaVersion": "1.0.0",
-  "project": {
-    "id": "proj-demo",
-    "title": "示例项目",
-    "timezone": "Asia/Shanghai"
-  },
-  "tasks": []
-}
-</script>
-<!-- PROJECT_DATA_END -->
+```yaml
+schemaVersion: "1.0.0"
+revision: 1
+updatedAt: "2026-12-10T09:30:00+08:00"
+project:
+  id: proj-demo
+  title: 示例项目
+  timezone: Asia/Shanghai
+tasks: []
 ```
 
-marker 是 Agent 的编辑边界。Agent 只应修改两个 marker 之间的内容，不触碰 UI 代码、样式和事件绑定。
+Agent 直接编辑 YAML 文件，不触碰 HTML 应用代码、样式和事件绑定。HTML 不再承载项目数据，也不需要在保存时重写自身。
 
 ### 5.2 启动流程
 
-1. 读取 `#project-data` 的文本；
-2. `JSON.parse`；
-3. 检查 `schemaVersion`，必要时执行 migration；
-4. 使用 Zod 校验结构；
-5. 校验 parent 关系与 dependency 图；
-6. 构造 `ProjectStore`；
-7. 三个视图订阅 Store 并渲染。
+1. 页面加载，显示“打开数据文件”入口；
+2. 用户选择 `project-data.yaml`，或从 IndexedDB 恢复文件 handle 并请求权限；
+3. 通过 `File.text()` 读取文本；
+4. 使用 YAML 解析器转换为普通 JavaScript 对象；
+5. 检查 `schemaVersion`，必要时执行 migration；
+6. 使用 Zod 校验结构；
+7. 校验 parent 关系与 dependency 图；
+8. 构造 `ProjectStore`；
+9. 三个视图订阅 Store 并渲染。
 
 任何一步失败都应显示可读错误，并阻止保存，避免把损坏数据覆盖回文件。
 
@@ -167,9 +183,9 @@ UI event → ProjectStore command → validate → emit → 三个视图重绘
 - Gantt 自己保存一份 tasks；
 - Kanban 自己保存一份 cards；
 - 任务列表自己维护一份 rows；
-- 用 `localStorage` 再保存一份 canonical 项目数据，形成双真相源。
+- 用 `localStorage` 或 IndexedDB 再保存一份 canonical 项目数据，形成双真相源。
 
-`localStorage` 只能用于临时草稿、恢复提示或 UI 偏好，不能替代 HTML 中的数据块。
+`localStorage` 只能用于临时草稿、恢复提示或 UI 偏好；IndexedDB 可以保存文件 handle，但不能保存一份独立项目数据来替代 YAML。
 
 ### 6.2 Store 职责
 
@@ -210,8 +226,9 @@ src/
     kanban.ts
     gantt.ts
   persistence/
-    project-data-block.ts
-    html-serializer.ts
+    yaml-io.ts
+    yaml-serializer.ts
+    file-handle-store.ts
     file-system-save.ts
     download-fallback.ts
   styles/app.css
@@ -224,7 +241,7 @@ tests/
   offline-smoke.spec.ts
 ```
 
-## 7. 单文件构建
+## 7. HTML 应用构建
 
 ### 7.1 示意配置
 
@@ -242,9 +259,9 @@ export default defineConfig({
 });
 ```
 
-输出文件名和插件选项以当前版本官方文档为准。关键验收点不是配置长什么样，而是 `dist/` 最终只有一个可双击运行的 HTML。
+输出文件名和插件选项以当前版本官方文档为准。关键验收点不是配置长什么样，而是 `dist/` 中只有一个可双击运行的 HTML 应用，YAML 解析器已内联，项目数据由用户选择的同目录 YAML 提供。
 
-### 7.2 容易破坏单文件目标的技术点
+### 7.2 容易破坏单 HTML 应用目标的技术点
 
 | 技术点 | 风险 | MVP 策略 |
 | --- | --- | --- |
@@ -260,10 +277,10 @@ export default defineConfig({
 
 ### 7.3 构建后检查
 
-- `dist/` 只有目标 HTML；
+- `dist/` 中的 HTML 应用没有外部 JavaScript/CSS/字体；
 - 没有运行时外部 `src` / `href` / `fetch` 网络请求；
-- 断网后用 `file://` 打开；
-- 能新增任务、切换 Kanban、拖动、校验、导出并重新打开；
+- 断网后用 `file://` 打开，选择同目录 YAML；
+- 能新增任务、切换 Kanban、拖动、校验、保存并重新打开；
 - 浏览器控制台无报错。
 
 ## 8. 非功能基线
@@ -285,10 +302,11 @@ export default defineConfig({
 
 ### 8.3 安全
 
-- 序列化 JSON 时将 `<` 转义为 `\u003c`，避免文本中的 `</script>` 提前结束数据块；
-- 不把用户输入直接拼进 HTML；
+- YAML 解析后立即转换为普通对象并执行 Zod 校验；
+- 限制 alias 数量/解析深度，避免异常 YAML 造成资源耗尽；
+- 渲染 `title`、`notes` 等字段时转义 HTML，不直接拼入 `innerHTML`；
 - 不引入运行时外部脚本；
-- 对导入 JSON 和 Agent 修改执行同一套校验。
+- 对导入 YAML/JSON 和 Agent 修改执行同一套校验。
 
 ### 8.4 兼容性
 
@@ -300,7 +318,9 @@ export default defineConfig({
 
 所有浏览器都必须通过 `file://` 加载 smoke test。
 
+预研实测（Chromium headless，macOS）：`file://` 是 secure context，`showOpenFilePicker`、`showSaveFilePicker`、`showDirectoryPicker` 均存在；`fetch('./project-data.yaml')` 和 XHR 读取同目录文件失败；`<input type="file">` 读取和 IndexedDB 可用。原生文件选择器的实际交互仍需人工验收。
+
 ## 9. 结论
 
-方案 A 能把开发资源集中在统一任务模型、跨视图同步、数据校验、保存和 Agent 编辑边界上。只有确认任务表需要 Excel 级高级筛选、冻结列和批量编辑后，才引入 Tabulator；只有确认自动排期、关键路径或资源管理是刚需后，才评估商业 Gantt 能力。
+方案 A 能把开发资源集中在统一任务模型、跨视图同步、YAML 读写、数据校验和 Agent 编辑边界上。只有确认任务表需要 Excel 级高级筛选、冻结列和批量编辑后，才引入 Tabulator；只有确认自动排期、关键路径或资源管理是刚需后，才评估商业 Gantt 能力。
 

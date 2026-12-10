@@ -1,79 +1,242 @@
-# 离线保存与导出
+# 离线读取、YAML 保存与导出
 
-## 1. “离线”和“保存”是两件事
+## 1. 结论先行
 
-单 HTML 可以做到运行时完全离线，但“把修改写回同一个文件”受浏览器安全模型限制。
+把项目数据放到同目录的 `project-data.yaml`，比“浏览器改自己的 HTML”更稳：
 
-| 能力 | 结论 |
+- HTML 应用不修改自身，避免序列化运行时 DOM、破坏脚本和样式；
+- YAML 更适合人类和 Agent 阅读、编辑、diff；
+- 应用只负责读写一个数据文件，升级 HTML 时不必迁移数据；
+- 浏览器仍然需要用户显式授权，不能自动发现同目录文件。
+
+可行的主流程是：
+
+```text
+双击 HTML
+  → 点击“打开数据文件”
+  → 选择同目录 project-data.yaml
+  → 读取 / 解析 / 校验
+  → 编辑
+  → 写回同一个 YAML（Chromium，已授权）
+```
+
+如果用户希望“双击后完全零点击自动加载、自动保存”，纯浏览器方案做不到；需要本地服务、桌面壳或浏览器扩展作为辅助。
+
+## 2. 实测边界
+
+在 macOS Chromium headless、`file://` 页面下实测：
+
+| 能力 | 结果 |
 | --- | --- |
-| 断网打开 HTML | 可满足 |
-| 软件与数据在同一文件 | 可满足 |
-| 静默覆盖双击打开的原文件 | 不可满足 |
-| 用户授权后覆盖原文件 | Chromium 可满足 |
-| Firefox/Safari 保存 | 下载新副本，用户手工替换 |
+| `isSecureContext` | `true` |
+| `showOpenFilePicker` | 存在 |
+| `showSaveFilePicker` | 存在 |
+| `showDirectoryPicker` | 存在 |
+| `fetch('./project-data.yaml')` | 失败（`TypeError: Failed to fetch`） |
+| XHR 读取同目录 YAML | 失败 |
+| `<input type="file">` 读取 YAML | 可用 |
+| IndexedDB | 可用 |
 
-核心判断：
+结论：
 
-- 数据可以保存在同一个 HTML 中；
-- 浏览器不能因为文件是本地打开的，就自动获得写权限；
-- 保存必须由按钮点击等 user activation 触发；
-- 不能根据 `window.location` 自动取得原 HTML 的可写 handle。
+- **不能**用 `fetch`/XHR 自动读取同目录 YAML；
+- 可以通过文件选择器、文件输入或 File System Access API 读取；
+- 原生文件选择器的实际交互仍需在目标浏览器中人工验收；
+- 保存回同一个文件需要 Chromium 的文件句柄和用户授权。
 
-## 2. Chromium：File System Access API
+## 3. 三种运行模式
 
-建议流程：
+### 3.1 Chromium：读取并写回同一个 YAML
 
-1. 用户点击“保存”；
-2. 检查 `showSaveFilePicker` 是否可用；
-3. 首次保存弹出文件选择器，用户选择目标 HTML；
-4. 获得 `FileSystemFileHandle`；
-5. `createWritable()`；
-6. 写入完整 HTML；
-7. `close()` 完成提交。
+1. 用户点击“打开数据文件”；
+2. 调用 `showOpenFilePicker()` 选择 `project-data.yaml`；
+3. 用 `handle.getFile()` 读取文本；
+4. 解析、校验、渲染；
+5. 保存时用 `handle.createWritable()` 写回同一个文件；
+6. handle 存入 IndexedDB，下次打开可尝试恢复；
+7. 每次新会话可能需要重新授权。
+
+### 3.2 Firefox / Safari：读取后下载新副本
+
+1. 用 `<input type="file" accept=".yaml,.yml">` 读取；
+2. 解析、校验、渲染；
+3. 保存时把新 YAML 作为下载文件导出；
+4. 用户手工替换原 YAML。
+
+这不是就地保存，界面必须明确提示“已下载新副本”。
+
+### 3.3 零点击模式（不纳入纯浏览器 MVP）
+
+如果需要打开 HTML 就自动加载、编辑后自动写回，可考虑：
+
+- 本地 helper 进程 + 本地 HTTP 服务；
+- Tauri / Electron 等桌面壳；
+- 浏览器扩展；
+- 用户自行启动静态服务器。
+
+这些方案都会增加安装、启动或安全成本，不属于“双击纯 HTML”范围。
+
+## 4. Chromium 打开 YAML
 
 ```ts
-let savedHandle: FileSystemFileHandle | null = null;
+interface OpenedProject {
+  handle: FileSystemFileHandle;
+  text: string;
+}
 
-async function saveHtml(html: string): Promise<void> {
-  if (!savedHandle) {
-    const picker = (window as unknown as {
-      showSaveFilePicker?: (options: unknown) => Promise<FileSystemFileHandle>;
-    }).showSaveFilePicker;
+async function pickYaml(): Promise<OpenedProject> {
+  const picker = (window as unknown as {
+    showOpenFilePicker?: (options: unknown) => Promise<FileSystemFileHandle[]>;
+  }).showOpenFilePicker;
 
-    if (!picker) throw new Error("当前浏览器不支持就地保存");
+  if (!picker) throw new Error("当前浏览器不支持文件句柄");
 
-    savedHandle = await picker({
-      suggestedName: "project-manager.html",
-      types: [
-        {
-          description: "HTML",
-          accept: { "text/html": [".html"] }
-        }
-      ]
-    });
-  }
+  const [handle] = await picker({
+    multiple: false,
+    types: [
+      {
+        description: "YAML",
+        accept: { "application/yaml": [".yaml", ".yml"] }
+      }
+    ]
+  });
 
-  if (!savedHandle) throw new Error("未能获得文件写入权限");
-  const writable = await savedHandle.createWritable();
-  await writable.write(html);
-  await writable.close();
+  const file = await handle.getFile();
+  return { handle, text: await file.text() };
+}
+```
+
+### 4.1 恢复上次的 handle
+
+可以把 `FileSystemFileHandle` 存入 IndexedDB。页面重新打开后：
+
+1. 从 IndexedDB 取出 handle；
+2. `queryPermission({ mode: "readwrite" })`；
+3. 如果已是 `granted`，直接读取；
+4. 否则显示“重新连接数据文件”按钮；
+5. 在用户点击后调用 `requestPermission()`，或重新打开 picker。
+
+不要在没有 user activation 的情况下自动弹出 picker，也不要把“handle 存在”当成“权限一定仍然有效”。
+
+### 4.2 选择文件夹
+
+`showDirectoryPicker()` 可以作为可选体验：
+
+- 用户选择项目文件夹；
+- 应用在其中查找 `project-data.yaml`；
+- 后续可为附件、导出目录预留能力。
+
+它仍然需要用户手势和授权，不会让应用自动获得整个磁盘或同目录的访问权。
+
+## 5. 读取与解析 YAML
+
+```ts
+import { parse } from "yaml";
+
+function parseProjectYaml(text: string): unknown {
+  return parse(text, {
+    schema: "core"
+  });
 }
 ```
 
 注意：
 
-- 当前会话内可以复用 handle，但页面刷新后不保证仍然持有权限；
-- 权限可能需要重新请求；
-- 用户取消 picker、权限被拒绝、磁盘写入失败都必须有可见反馈；
-- 写入前必须先完成数据校验，不能把损坏数据覆盖回文件。
+- 解析后先转换为普通对象，再交给 Zod；
+- 不使用 YAML 库返回的节点对象或隐式 Date；
+- 日期、版本号在 YAML 中加引号；
+- 对重复 key、Tab 缩进、超深嵌套和 alias 数量做限制；
+- 解析失败时显示行号附近的可读错误。
 
-## 3. Firefox / Safari：下载副本
-
-回退方案是生成新的 HTML 文件并触发下载。用户需要手工替换原文件，这不是就地覆盖。
+## 6. 保存回同一个 YAML
 
 ```ts
-function downloadHtml(html: string, filename = "project-manager.html"): void {
-  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+let loadedRevision = 0;
+
+async function saveYaml(handle: FileSystemFileHandle, project: ProjectDocument): Promise<void> {
+  const external = parse(await (await handle.getFile()).text(), { schema: "core" }) as ProjectDocument;
+
+  if (external.revision !== loadedRevision) {
+    throw new Error("YAML 已被外部修改，请先重新加载或导出本地版本");
+  }
+
+  project.revision = loadedRevision + 1;
+  project.updatedAt = new Date().toISOString();
+
+  const writable = await handle.createWritable();
+  await writable.write(stringifyProject(project));
+  await writable.close();
+
+  loadedRevision = project.revision;
+}
+```
+
+### 6.1 自动保存
+
+- 编辑后 debounce 500—1000ms；
+- 写入串行化，避免并发 `createWritable()`；
+- 保存中显示“保存中”，成功后显示“已保存”；
+- 失败时保留内存状态，显示“需要重新授权/保存失败”；
+- 不建议在用户完全不知情的情况下持续覆盖外部文件。
+
+### 6.2 冲突检测
+
+YAML 可能被人类或 Agent 在浏览器打开期间修改。至少做 revision 检查：
+
+- 加载时记录 `revision`；
+- 保存前重新读取 YAML；
+- 文件 revision 与本地不一致时阻止覆盖；
+- 提供“重新加载外部版本”与“导出本地版本”；
+- 浏览器保存成功后 revision 加 1。
+
+如果担心 revision 被手工遗漏，可再比较文件 `lastModified` 或内容 hash。浏览器不能可靠地监听文件变化；需要提供手动“重新加载”按钮。
+
+## 7. YAML 序列化
+
+```ts
+import { stringify } from "yaml";
+
+function stringifyProject(project: ProjectDocument): string {
+  return stringify(project, {
+    lineWidth: 0,
+    defaultStringType: "QUOTE_DOUBLE",
+    defaultKeyType: "PLAIN"
+  });
+}
+```
+
+目标：
+
+- 2 空格缩进；
+- 字段顺序稳定；
+- 版本、日期、时间加引号；
+- 保留文件末尾换行；
+- 只写 YAML，不写 HTML；
+- 写入前再次校验。
+
+### 7.1 注释与格式
+
+`parse` + `stringify` 会规范化 YAML，通常**不保留注释和原始排版**。
+
+如果注释必须保留：
+
+- 使用 `yaml` 的 `parseDocument` / Document API；
+- 只修改对应节点，而不是重建整个文档；
+- 为注释保留策略写测试。
+
+如果 MVP 选择简化实现，应在界面或文档中明确说明“浏览器保存后 YAML 会被规范化，注释可能丢失”。
+
+### 7.2 锚点与别名
+
+- canonical 数据不使用锚点、别名和 merge key；
+- 外部 YAML 如包含这些语法，先在解析层展开或拒绝；
+- 限制 alias 数量，避免异常文件造成资源耗尽。
+
+## 8. Firefox / Safari 下载回退
+
+```ts
+function downloadYaml(text: string, filename = "project-data.yaml"): void {
+  const blob = new Blob([text], { type: "application/yaml;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = Object.assign(document.createElement("a"), {
     href: url,
@@ -84,103 +247,92 @@ function downloadHtml(html: string, filename = "project-manager.html"): void {
 }
 ```
 
-界面文案应明确说明“已下载新副本”，避免用户误以为原文件已被覆盖。
+界面文案应说明：
 
-## 4. HTML 序列化
+- 原 YAML 没有被覆盖；
+- 用户需要把下载的文件替换回原位置；
+- 如果浏览器支持下载目录权限，也应避免假装它是就地保存。
 
-保存时只改数据区，落盘仍写完整 HTML。
+## 9. HTML 中的 JS/TS 能编辑、查询 YAML 吗？
+
+可以，但需要区分三件事：
+
+| 问题 | 答案 |
+| --- | --- |
+| 浏览器 JS 能解析 YAML 吗 | 可以，使用 `yaml` 或 `js-yaml` |
+| 浏览器 JS 能读写同目录 YAML 吗 | 需要用户选择文件/文件夹并授权；不能靠相对路径自动读写 |
+| TS 能直接在浏览器运行吗 | 不能直接运行；需编译/打包成 JS |
+| 能“查询” YAML 吗 | 解析成 JS 对象后使用数组/对象查询；没有内置 YAML 查询语言 |
+
+“查询”通常指：
 
 ```ts
-function exportHtml(project: ProjectDocument): string {
-  const clone = document.documentElement.cloneNode(true) as HTMLElement;
-  const data = clone.querySelector("#project-data");
-  if (!data) throw new Error("缺少 project-data 数据块");
-
-  data.textContent = JSON.stringify(project, null, 2).replaceAll("<", "\\u003c");
-  clone.querySelector("#app")?.replaceChildren();
-
-  return "<!doctype html>\n" + clone.outerHTML;
-}
+const doing = project.tasks.filter((task) => task.status === "doing");
+const task = project.tasks.find((item) => item.id === taskId);
 ```
 
-这是最小示意图。生产实现更建议从一份**干净的 HTML 模板**生成，而不是 clone 正在运行的 DOM。实时 DOM 可能包含：
+如果确实需要类似 SQL/JSONPath 的查询，可以在解析后引入查询库，但它不是 YAML 自带能力，也不应成为 MVP 的依赖。
 
-- Gantt 生成的临时节点；
-- 展开/折叠状态；
-- 运行时 class 或内联样式；
-- 对话框、toast 等临时 UI。
+## 10. 外部编辑与文件变化
 
-### 4.1 必须保留
+浏览器不会自动收到 YAML 文件变化通知。
 
-- `<!doctype html>`；
-- 内联 CSS；
-- 内联应用脚本；
-- `project-data` 数据块；
-- `PROJECT_DATA_BEGIN` / `PROJECT_DATA_END` marker。
+- 人类/Agent 修改 YAML 后，应用需要“重新加载”才能看到；
+- 可以在有 handle 的情况下轮询 `getFile().lastModified`，但不是实时可靠的文件监听；
+- 外部修改与浏览器未保存修改可能冲突，必须用 revision/hash 检测；
+- 不要用“最后一次写入者覆盖”作为默认策略。
 
-### 4.2 必须避免
-
-- 把运行时视图状态写回；
-- 让 `</script>` 出现在 JSON 字符串中；
-- 写入未校验的数据；
-- 在保存失败后静默清空编辑状态。
-
-## 5. 数据安全
+## 11. 数据安全
 
 建议至少做到：
 
-1. 保存前执行 schema + 图校验；
-2. 保存失败时保留内存中的当前状态；
-3. 首次保存或重大迁移前提示用户保留原文件；
-4. 提供“导出副本”入口，即使支持就地保存；
-5. 捕获权限、配额、磁盘和路径错误；
-6. 不在 UI 中承诺“自动保存原文件”。
+1. 读取后执行 YAML 解析、schema 校验和图校验；
+2. 保存前再次校验和 revision 检查；
+3. 保存失败时保留内存状态；
+4. 首次连接或重大迁移前提示用户备份 YAML；
+5. 始终提供“导出 YAML 副本”；
+6. 捕获权限、配额、磁盘和路径错误；
+7. 不在 UI 中承诺“自动保存原文件”，除非当前会话确实持有权限。
 
-## 6. 现成单文件工具 Benchmark
+## 12. 现成单文件工具 Benchmark
 
-### 6.1 TiddlyWiki / Projectify
+TiddlyWiki / Projectify 证明了“应用与内容放在同一个 HTML”可行，但它们采用内嵌数据，不是同目录 sidecar；Twproject Gantt 则只是 Gantt 组件。
 
-TiddlyWiki 是 self-contained JavaScript Wiki，可以把应用与内容放在同一个 HTML 中。Projectify 在其上提供项目、Todo、日程和拖动能力，是“软件 + 数据同文件”的重要架构参考。
+本方案选择 sidecar 的原因：
 
-局限：
+- 不修改应用自身；
+- 数据可独立版本控制；
+- Agent 可只改 YAML；
+- 应用升级与数据迁移解耦。
 
-- 数据按 tiddler 分散存储，不是一个清晰、稳定的 canonical JSON block；
-- 项目管理扩展生态分散，部分仓库处于归档或 fork 状态；
-- Gantt 需要额外插件，难以一次满足层级、依赖、里程碑和进度。
+代价是分发、权限和文件同步比单文件复杂。
 
-### 6.2 Twproject Gantt
+## 13. 离线验收清单
 
-可以参考传统纯 JavaScript Gantt 的编辑交互，但它依赖 jQuery，而且只是 Gantt 组件，不是完整的三视图单 HTML 项目管理软件。
-
-### 6.3 结论
-
-现成工具证明“应用与数据同一 HTML”在工程上可行；但对于 Agent 友好的统一 JSON、任务树、Kanban、依赖 Gantt 与结构校验，组件化定制方案更合适。
-
-## 7. 离线验收清单
-
-- [ ] 构建产物只有一个 HTML；
-- [ ] 断网后通过 `file://` 打开；
-- [ ] 首次加载无外部网络请求；
-- [ ] 任务列表、Kanban、Gantt 均能渲染；
-- [ ] 可以新增、编辑、删除任务；
-- [ ] 可以跨列拖动并回写 `status` / `order`；
-- [ ] 可以显示里程碑和依赖；
-- [ ] 非法依赖、循环和日期范围会被拒绝；
-- [ ] 可以导出新 HTML；
-- [ ] 导出的 HTML 重新打开后数据完整；
-- [ ] Chromium 授权保存流程可用；
+- [ ] 断网后通过 `file://` 打开 HTML；
+- [ ] 通过文件输入读取 YAML；
+- [ ] Chromium 通过文件选择器读取 YAML；
+- [ ] 解析、schema、图校验失败时有可读错误；
+- [ ] Chromium 可以写回同一个 YAML；
+- [ ] 重新打开 YAML 后数据完整；
+- [ ] 重新授权流程可用；
 - [ ] Firefox/Safari 下载回退可用；
+- [ ] revision 冲突会阻止覆盖；
+- [ ] YAML 注释/格式策略已明确；
+- [ ] 无运行时外部网络请求；
 - [ ] 控制台无未处理错误。
 
-## 8. 风险
+## 14. 风险
 
 | 风险 | 影响 | 缓解 |
 | --- | --- | --- |
-| File System Access API 仅 Chromium | 跨浏览器体验不一致 | 下载回退 + 明确文案 |
-| `file://` 下模块/资源加载差异 | 双击无法启动 | 构建后立即做 file smoke test |
-| 运行时 DOM 被写回 | 文件膨胀、状态污染 | 从干净模板序列化 |
-| 写入中断 | 数据损坏 | 先校验、写完整文件、保留副本 |
-| 严格 CSP | inline 脚本被拦截 | 单独评估 hash 或放宽策略 |
-| 大文件/附件 | HTML 体积失控 | MVP 只存文本或外部路径 |
-| 组件许可证 | 分发合规风险 | 落地前核验 LICENSE 与发行方式 |
+| 用户每次会话需重新连接文件 | 体验不如单文件 | IndexedDB 保存 handle + 清晰的重连提示 |
+| File System Access API 仅 Chromium | 跨浏览器体验不一致 | 文件输入 + 下载回退 |
+| 不能自动读取同目录 YAML | 双击后不能零点击加载 | 明确“打开数据文件”步骤；或引入 helper |
+| YAML 注释/格式丢失 | 人类编辑体验下降 | Document API 或明确规范化策略 |
+| YAML 类型推断 | 日期/版本被错误转换 | 引号 + core schema + Zod |
+| 外部修改无通知 | 覆盖冲突 | revision/hash + 手动重载 |
+| 写入中断 | 数据损坏 | 先校验、完整写入、保留副本 |
+| 大文件/附件 | HTML/YAML 体积失控 | MVP 只存文本或外部路径 |
+| 渲染字段 XSS | 数据注入页面 | 转义 HTML，不直接拼 `innerHTML` |
 
