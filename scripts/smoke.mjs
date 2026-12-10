@@ -96,11 +96,33 @@ try {
   await page.waitForSelector(".gantt_task_line");
   const dragBar = page.locator(".gantt_task_line", { hasText: "视觉稿与组件规范" });
   const dragBox = await dragBar.boundingBox();
+  await dragBar.hover();
+  await page.waitForTimeout(200);
+  const handles = await dragBar.evaluate((element) =>
+    [...element.querySelectorAll(".gantt_task_drag")].map((handle) => ({
+      display: getComputedStyle(handle).display,
+      opacity: getComputedStyle(handle).opacity
+    }))
+  );
+  if (handles.length !== 2 || handles.some((handle) => handle.display !== "block" || handle.opacity !== "1")) {
+    throw new Error("gantt resize handles are not visible on hover");
+  }
   await page.mouse.move(dragBox.x + dragBox.width / 2, dragBox.y + dragBox.height / 2);
   await page.mouse.down();
   await page.mouse.move(dragBox.x + dragBox.width / 2 + 40, dragBox.y + dragBox.height / 2, { steps: 8 });
+  await page.waitForTimeout(120);
+  const dragTooltip = await page.locator(".gantt-drag-tooltip").evaluate((element) => ({
+    hidden: element.hidden,
+    text: element.textContent ?? ""
+  }));
+  if (dragTooltip.hidden || !dragTooltip.text.includes("自然日") || !dragTooltip.text.includes("工作日")) {
+    throw new Error("gantt drag tooltip missing duration details");
+  }
   await page.mouse.up();
   await page.waitForTimeout(400);
+  if (!(await page.locator(".gantt-drag-tooltip").evaluate((element) => element.hidden))) {
+    throw new Error("gantt drag tooltip did not hide");
+  }
   if (await page.locator("#task-dialog[open]").count()) throw new Error("drag opened task dialog");
   await page.locator("[data-view='list']").click();
   const dateAfterDrag = await page.locator("tr[data-row-id='demo-design'] .date-cell").textContent();
