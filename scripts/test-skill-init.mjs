@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, mkdir, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm, mkdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,6 +34,31 @@ try {
   );
   assert.equal(forceResult.status, 0, forceResult.stderr || forceResult.stdout);
   assert.notEqual(await readFile(join(projectDir, "THIRD_PARTY_NOTICES.md"), "utf8"), "user notice\n");
+
+  const danglingDir = join(tempDir, "dangling");
+  const danglingTarget = join(tempDir, "outside-dangling.json");
+  await mkdir(danglingDir);
+  await symlink(danglingTarget, join(danglingDir, "project-data.json"));
+  const danglingResult = spawnSync(
+    process.execPath,
+    [initializer, danglingDir, "--title", "Dangling"],
+    { encoding: "utf8" }
+  );
+  assert.notEqual(danglingResult.status, 0, "dangling symlink should be rejected");
+  await assert.rejects(access(danglingTarget), "dangling symlink target must not be created");
+
+  const forcedSymlinkDir = join(tempDir, "forced-symlink");
+  const forcedTarget = join(tempDir, "outside-forced.json");
+  await mkdir(forcedSymlinkDir);
+  await writeFile(forcedTarget, "keep\n", "utf8");
+  await symlink(forcedTarget, join(forcedSymlinkDir, "project-data.json"));
+  const forcedSymlinkResult = spawnSync(
+    process.execPath,
+    [initializer, forcedSymlinkDir, "--title", "Forced", "--force"],
+    { encoding: "utf8" }
+  );
+  assert.notEqual(forcedSymlinkResult.status, 0, "symlink should be rejected even with --force");
+  assert.equal(await readFile(forcedTarget, "utf8"), "keep\n");
 
   console.log(JSON.stringify({ ok: true, preservedWithoutForce: true }, null, 2));
 } finally {

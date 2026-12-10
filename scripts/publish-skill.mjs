@@ -21,14 +21,12 @@ await ensureFile(join(sourceDir, "scripts", "init-project.mjs"), "Source init sc
 await ensureFile(join(sourceDir, "scripts", "validate-project.mjs"), "Source validator is missing.");
 await ensureFile(builtHtml, "Built HTML is missing. Run `npm run build` first.");
 await ensureFile(builtNotices, "Built third-party notices are missing. Run `npm run build` first.");
+await ensureFile(builtLicenses, "Built licenses are missing. Run `npm run build` first.");
 
 await mkdir(sourceAssets, { recursive: true });
 await cp(builtHtml, join(sourceAssets, "project-manager.html"), { force: true });
 await cp(builtNotices, join(sourceAssets, "THIRD_PARTY_NOTICES.md"), { force: true });
-await rm(join(sourceAssets, "licenses"), { recursive: true, force: true });
-if (await exists(builtLicenses)) {
-  await cp(builtLicenses, join(sourceAssets, "licenses"), { recursive: true, force: true });
-}
+await cp(builtLicenses, join(sourceAssets, "licenses"), { recursive: true, force: true });
 
 await rm(publishedDir, { recursive: true, force: true });
 await rm(zipPath, { force: true });
@@ -82,15 +80,6 @@ console.log(JSON.stringify({
 
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
-}
-
-async function exists(path) {
-  try {
-    await access(path, constants.F_OK);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 async function ensureFile(path, message) {

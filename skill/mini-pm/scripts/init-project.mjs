@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { access, cp, mkdir, writeFile } from "node:fs/promises";
+import { access, lstat, mkdir, open, readFile, readdir } from "node:fs/promises";
 import { constants } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,16 +37,24 @@ await ensureFile(assetHtml, "Missing HTML asset. Publish or rebuild the skill fi
 
 if (!options.force) {
   for (const path of [projectFile, htmlFile]) {
-    if (await exists(path)) {
+    const state = await lstatOrNull(path);
+    if (state?.isSymbolicLink()) {
+      usage(1, `Refusing to overwrite symlink: ${path}`);
+    }
+    if (state) {
       usage(1, `Refusing to overwrite existing file: ${path}\nUse --force to overwrite.`);
     }
   }
 }
 
+const existingProjectDir = await lstatOrNull(projectDir);
+if (existingProjectDir?.isSymbolicLink()) {
+  usage(1, `Refusing to initialize through symlink: ${projectDir}`);
+}
 await mkdir(projectDir, { recursive: true });
-await cp(assetHtml, htmlFile, { force: true });
-await copyOptional(join(assetsDir, "THIRD_PARTY_NOTICES.md"), join(projectDir, "THIRD_PARTY_NOTICES.md"), options.force);
-await copyOptional(join(assetsDir, "licenses"), join(projectDir, "licenses"), options.force);
+await writeSafeFile(htmlFile, await readFile(assetHtml), { force: options.force });
+await copyOptionalFile(join(assetsDir, "THIRD_PARTY_NOTICES.md"), join(projectDir, "THIRD_PARTY_NOTICES.md"));
+await copyOptionalDirectory(join(assetsDir, "licenses"), join(projectDir, "licenses"));
 
 const document = {
   schemaVersion: "1.0.0",
@@ -60,7 +68,7 @@ const document = {
   tasks: []
 };
 
-await writeFile(projectFile, `${JSON.stringify(document, null, 2)}\n`, "utf8");
+await writeSafeFile(projectFile, `${JSON.stringify(document, null, 2)}\n`, { force: options.force });
 
 console.log(JSON.stringify({
   ok: true,
@@ -99,12 +107,12 @@ function slugify(value) {
     .slice(0, 48) || "project";
 }
 
-async function exists(path) {
+async function lstatOrNull(path) {
   try {
-    await access(path, constants.F_OK);
-    return true;
-  } catch {
-    return false;
+    return await lstat(path);
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
   }
 }
 
@@ -116,9 +124,64 @@ async function ensureFile(path, message) {
   }
 }
 
-async function copyOptional(source, target, force) {
-  if (!(await exists(source))) return;
-  if (!force && (await exists(target))) return;
-  await cp(source, target, { recursive: true, force: true });
+async function copyOptionalFile(source, target) {
+  const state = await lstatOrNull(source);
+  if (!state) return;
+  const targetState = await lstatOrNull(target);
+  if (targetState?.isSymbolicLink()) {
+    throw new Error(`Refusing to overwrite symlink: ${target}`);
+  }
+  if (targetState && !options.force) return;
+  await writeSafeFile(target, await readFile(source), { force: options.force });
+}
+
+async function copyOptionalDirectory(source, target) {
+  const sourceState = await lstatOrNull(source);
+  if (!sourceState) return;
+  if (!sourceState.isDirectory()) throw new Error(`Expected a directory: ${source}`);
+  const targetState = await lstatOrNull(target);
+  if (targetState?.isSymbolicLink()) {
+    throw new Error(`Refusing to write through symlink: ${target}`);
+  }
+  if (targetState && !options.force) return;
+  if (targetState && !targetState.isDirectory()) {
+    throw new Error(`Refusing to replace non-directory: ${target}`);
+  }
+  await mkdir(target, { recursive: true });
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    const childSource = join(source, entry.name);
+    const childTarget = join(target, entry.name);
+    if (entry.isDirectory()) {
+      await copyOptionalDirectory(childSource, childTarget);
+    } else if (entry.isFile()) {
+      await writeSafeFile(childTarget, await readFile(childSource), { force: options.force });
+    } else {
+      throw new Error(`Refusing to copy unsupported entry: ${childSource}`);
+    }
+  }
+}
+
+async function writeSafeFile(path, data, { force }) {
+  const state = await lstatOrNull(path);
+  if (state?.isSymbolicLink()) {
+    throw new Error(`Refusing to overwrite symlink: ${path}`);
+  }
+  if (state && !force) {
+    throw new Error(`Refusing to overwrite existing file: ${path}`);
+  }
+  if (state?.isDirectory()) {
+    throw new Error(`Refusing to replace a directory: ${path}`);
+  }
+  const flags = constants.O_WRONLY
+    | constants.O_CREAT
+    | constants.O_TRUNC
+    | (constants.O_NOFOLLOW ?? 0)
+    | (force ? 0 : constants.O_EXCL);
+  const handle = await open(path, flags, 0o666);
+  try {
+    await handle.writeFile(data);
+  } finally {
+    await handle.close();
+  }
 }
 

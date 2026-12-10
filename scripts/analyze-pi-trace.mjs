@@ -193,7 +193,12 @@ for (const event of events) {
     if (name === "bash" && /\bnode\b[^\n]*validate-project\.mjs/.test(String(callInfo.arguments?.command ?? ""))) {
       validatorRuns += 1;
     }
-    if (name === "bash" && /\binit-project\.mjs\b/.test(String(callInfo.arguments?.command ?? ""))) {
+    if (
+      name === "bash"
+      && /\bnode\b[^\n]*init-project\.mjs\b/.test(String(callInfo.arguments?.command ?? ""))
+      && !result.isError
+      && /"ok":\s*true/.test(text)
+    ) {
       const timestamp = typeof result.timestamp === "number"
         ? result.timestamp
         : Date.parse(String(result.timestamp ?? ""));
@@ -355,7 +360,7 @@ function isWithin(root, path) {
 }
 
 function mentionsHtmlContent(text) {
-  return /(?:^|[\r\n\s"'`(])(?:\S*\/)?project-manager\.html(?::\d+|[\r\n]|$)/im.test(String(text));
+  return /(?:^|[\r\n\s"'`(])(?:\S*\/)?project-manager\.html:\d+(?::|\b)/im.test(String(text));
 }
 
 function bashSearchesBroadly(command) {
