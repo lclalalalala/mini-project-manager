@@ -315,3 +315,53 @@ YAML 是外部文件，人类和 Agent 可能在浏览器打开期间直接修�
 
 建议在 MVP 编码前先确定 1—4，并写入测试用例。
 
+## 10. 格式选择：JSON / YAML / CSV
+
+浏览器不限制数据文件格式。File System Access API 可以读写用户选中的任意文件；扩展名和 MIME 类型只是选择器提示，不是权限边界。
+
+真正的问题是：格式能不能表达任务树、依赖图、元数据和人类编辑需求。
+
+| 格式 | 树/依赖表达 | 人类编辑 | Excel 友好 | 单文件 | 结论 |
+| --- | --- | --- | --- | --- | --- |
+| JSON | 好 | 好 | 差 | 是 | 最适合 canonical 数据 |
+| YAML | 好 | 最好（支持注释） | 差 | 是 | 适合人类维护的 canonical 数据 |
+| CSV | 差（扁平表） | 好（表格工具） | 最好 | 需要编码或拆文件 | 更适合导入/导出 |
+
+### 10.1 CSV 作为 canonical 的两种形态
+
+**单文件 + 编码列**：
+
+```csv
+id,key,title,type,parentId,order,status,progress,start,end,durationDays,dependsOn,priority,tags,notes
+t-req,REQ,需求确认,task,,1,done,100,2026-12-01,2026-12-02,,,,P1,,
+t-design,DESIGN,完成视觉稿,task,t-plan,1,doing,60,2026-12-03,,3,t-req:FS,P1,design|web,
+```
+
+这种写法能跑，但 `dependsOn`、`tags` 等字段需要自定义编码，解析和校验逻辑会变复杂。
+
+**多文件**：
+
+```text
+project.csv       # schemaVersion / revision / updatedAt / project 元数据
+tasks.csv         # 任务
+dependencies.csv  # taskId / dependsOnTaskId / type / lagDays
+```
+
+这种结构更干净，但需要用户授权文件夹、读写多个文件，并处理多文件原子写入和冲突。它已经不再是“一个数据文件”。
+
+### 10.2 CSV 的主要风险
+
+- 所有值都是字符串，日期、数字、布尔值和进度都要自行解析和校验；
+- 逗号、引号、换行、BOM 和不同区域的分隔符容易破坏 round-trip；
+- 在 Excel 中打开时可能出现公式注入（以 `= + - @` 开头的单元格）；
+- 没有标准的位置放 `schemaVersion`、`revision`、`updatedAt` 和注释；
+- 任务树和多对多依赖只能靠编码列或多个文件表达；
+- 人类和 Agent 修改时，错误比 JSON/YAML 更难被结构校验提前发现。
+
+### 10.3 建议
+
+- **canonical 数据用 JSON 或 YAML**；
+- **CSV 作为 Excel 导入/导出格式**，而不是唯一数据源；
+- 如果 CSV 编辑是核心需求，单独定义严格的扁平 schema，并接受“树/依赖需要编码列或多文件”的代价；
+- 不建议为了 CSV 而把完整 Gantt 数据模型降级成一张宽表。
+
