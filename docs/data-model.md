@@ -21,6 +21,7 @@ interface Dependency {
   taskId: string;
   type: DependencyType;
   lagDays?: number;
+  lagUnit?: "calendar" | "working";
 }
 
 interface ProjectTask {
@@ -72,6 +73,8 @@ interface ProjectDocument {
 | `start` / `end` | 日期字符串，格式 `YYYY-MM-DD` |
 | `durationDays` | 与 `start` 配合使用的工期 |
 | `dependsOn` | 当前任务依赖的前置任务 |
+| `dependsOn[].lagDays` | 依赖延迟量 |
+| `dependsOn[].lagUnit` | `calendar`（自然日，默认）或 `working`（工作日） |
 | `extensions` | 未知或实验性字段的隔离区 |
 
 `workingDays` 是 UI 派生值，默认排除周六/周日，不写入 canonical JSON。
@@ -145,7 +148,7 @@ interface ProjectDocument {
       "start": "2026-12-12",
       "end": "2026-12-12",
       "dependsOn": [
-        { "taskId": "t-design", "type": "FS" }
+        { "taskId": "t-design", "type": "FS", "lagDays": 1, "lagUnit": "working" }
       ]
     }
   ]
@@ -215,6 +218,8 @@ JSON 不支持注释。需要解释时：
 - 不能依赖自身；
 - 同一对任务允许多种依赖类型（例如同时存在 FS 和 SS）；
 - 完全相同的 `taskId + type` 不允许重复；
+- `lagUnit` 只能是 `calendar` 或 `working`，缺省为 `calendar`；
+- `working` 计算默认排除周六/周日，法定节假日是否排除待定；
 - 不能形成依赖环；
 - `lagDays` 使用有限数字；
 - 依赖类型只能是 `FS`、`SS`、`FF`、`SF`。
@@ -371,14 +376,13 @@ YAML 的优势是注释和多行文本，但缩进、隐式类型和注释保留
 
 ## 11. 待确认的建模决策
 
-1. `lagDays` 按自然日还是工作日计算；
-2. 工作日是否只排除周末，还是要支持法定节假日；
-3. summary 进度加权时，没有工期的子任务按 1 天计是否符合预期；
-4. `order` 是否要求同一父级下绝对唯一，重排时如何重编号；
-5. `timezone` 只用于显示，还是参与日期计算；
-6. revision 是否足够，还是需要 hash/lastModified 一起参与冲突检测；
-7. 文件体积上限与附件策略；
-8. Excel 导出使用 SheetJS 还是 ExcelJS，以及体积/许可证取舍。
+1. 工作日是否只排除周末，还是要支持法定节假日；
+2. summary 进度加权时，没有工期的子任务按 1 天计是否符合预期；
+3. `order` 是否要求同一父级下绝对唯一，重排时如何重编号；
+4. `timezone` 只用于显示，还是参与日期计算；
+5. revision 是否足够，还是需要 hash/lastModified 一起参与冲突检测；
+6. 文件体积上限与附件策略；
+7. Excel 导出使用 SheetJS 还是 ExcelJS，以及体积/许可证取舍。
 
-建议在 MVP 编码前先确定 1—3，并写入测试用例。
+建议在 MVP 编码前先确定 1—2，并写入测试用例。
 

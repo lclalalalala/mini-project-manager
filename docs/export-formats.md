@@ -47,7 +47,7 @@ updatedAt
 其中：
 
 - `tags` 用 `|` 连接；
-- `dependsOn` 用 `taskId:type[:lagDays]` 连接，例如 `t-req:FS;t-api:SS:2`；
+- `dependsOn` 用 `taskId:type[:lagDays[:lagUnit]]` 连接，例如 `t-req:FS;t-api:SS:2:working`；
 - `notes` 保留换行；
 - 日期与版本号按字符串输出。
 
@@ -79,7 +79,7 @@ CSV 被 Excel 打开时，以 `=`, `+`, `-`, `@`, Tab, CR 开头的单元格可�
 | --- | --- |
 | `Project` | schemaVersion、revision、updatedAt、project.id、title、timezone |
 | `Tasks` | 任务主表，不重复存储依赖 |
-| `Dependencies` | taskId、dependsOnTaskId、type、lagDays |
+| `Dependencies` | taskId、dependsOnTaskId、type、lagDays、lagUnit |
 | `Field Guide` | 字段说明、导出时间、导出工具版本 |
 
 `Tasks` 列：
@@ -92,7 +92,7 @@ start, end, durationDays, priority, tags, notes
 `Dependencies` 列：
 
 ```text
-taskId, dependsOnTaskId, type, lagDays
+taskId, dependsOnTaskId, type, lagDays, lagUnit
 ```
 
 这样依赖不会挤在一个编码列里，Excel 用户可以直接筛选和透视。
@@ -147,6 +147,7 @@ taskId, dependsOnTaskId, type, lagDays
 - [ ] `Project` sheet 包含 revision/updatedAt；
 - [ ] Excel 打开无损坏提示；
 - [ ] 依赖行数与 JSON 一致；
+- [ ] 依赖 lag 的自然日/工作日单位保留；
 - [ ] 1000 条任务导出不阻塞明显；
 - [ ] 导出不会修改 canonical JSON。
 
