@@ -1,22 +1,34 @@
 ---
 name: mini-pm
 description: >
-  Create and maintain projects with Mini Project Manager: copy a self-contained
-  project-management HTML panel into a project folder, create or edit the canonical
-  project JSON, manage tasks/dependencies/milestones, validate the document, and
-  explain browser save/load behavior. Use when the user asks to plan, track, update,
-  review, or visualize a project without a server.
+  Edit and validate a Mini Project Manager project-data.json: add, update,
+  delete, or reorder tasks; manage summaries, milestones, dependencies, dates,
+  progress, assignees, tags, and notes; run the bundled validator. Also creates
+  the offline project-manager.html workspace for human viewing. Use when the
+  user asks to plan, track, update, review, or validate a project in an offline
+  folder.
 ---
 
 # Mini Project Manager
 
-Use this skill when a user wants a lightweight, offline project workspace:
+## Core job
 
-- one `project-manager.html` panel
-- one canonical `project-data.json`
-- task tree, Kanban, Gantt, milestones, dependencies, progress, and CSV/XLSX export
+This skill lets an agent edit a project's canonical JSON directly and prove the
+result is valid. The HTML panel is for humans; it is not an agent API.
 
-Do not introduce a backend, database, local helper, or another project-management app.
+For every project change:
+
+1. Locate `project-data.json`.
+2. Read the current document before editing.
+3. Make the smallest JSON change that satisfies the request.
+4. Run the bundled validator.
+5. Fix every error and rerun until exit code is `0`.
+6. Report what changed and whether warnings remain.
+
+Do not edit `project-manager.html`. Do not use Playwright, a browser, or a local
+server to change project data. Project edits are JSON edits plus validation.
+Do not introduce a backend, database, local helper, or another
+project-management app.
 
 ## Skill files
 
@@ -31,17 +43,41 @@ Do not introduce a backend, database, local helper, or another project-managemen
 └── examples/minimal-project.json
 ```
 
-Read `references/data-model.md` before making non-trivial JSON changes.
+Read `references/data-model.md` before non-trivial edits: new fields, hierarchy,
+dependencies, migrations, or anything you are unsure about. For a simple
+progress or assignee update, the rules below are sufficient.
 
-## Fast workflow
+Never read the full `assets/project-manager.html`; it is about 2.4 MB and is
+only a human-facing build. Never extract, evaluate, or rewrite its inline
+JavaScript.
 
-### 1. Create a project folder
+## Create a workspace
+
+### In the current project folder
+
+To initialize Mini Project Manager in the folder the user is already working
+in, run the initializer with `.` as the destination:
+
+```bash
+cd <project-dir>
+node <skill-dir>/scripts/init-project.mjs . --title "Project Name"
+```
+
+This adds `project-manager.html` and `project-data.json` to the current folder.
+It does not scan, move, or modify other project files.
+
+If `project-data.json` already exists, do not run the initializer again. Read
+and edit the existing file instead.
+
+### In a new folder
+
+To create a separate project folder:
 
 ```bash
 node <skill-dir>/scripts/init-project.mjs <project-dir> --title "Project Name"
 ```
 
-This creates:
+Either form creates:
 
 ```text
 <project-dir>/project-manager.html
@@ -50,109 +86,102 @@ This creates:
 <project-dir>/licenses/
 ```
 
-Use `--force` only when the user explicitly wants to overwrite an existing workspace.
+Use `--force` only when the user explicitly asks to overwrite an existing
+workspace.
 
-### 2. Edit the JSON
+## Edit protocol
 
-`project-data.json` is the source of truth. Preserve stable task IDs, increment
-`revision` when editing outside the browser, and refresh `updatedAt`.
+`project-data.json` is the only source of truth.
 
-After editing, always run:
+- Preserve existing task IDs; they are referenced by `parentId` and `dependsOn`.
+- Increment `revision` by 1 for each manual edit.
+- Set `updatedAt` to the current ISO timestamp.
+- Keep unknown fields unless the user asks to remove them.
+- Use `extensions` for experimental document-level data.
+- Validate after every write.
 
-```bash
-node <skill-dir>/scripts/validate-project.mjs <project-dir>/project-data.json
+### Required document shape
+
+```json
+{
+  "schemaVersion": "1.0.0",
+  "revision": 1,
+  "updatedAt": "2026-01-01T09:00:00.000Z",
+  "project": {
+    "id": "proj-example",
+    "title": "Example Project",
+    "timezone": "Asia/Shanghai"
+  },
+  "tasks": []
+}
 ```
 
-Fix every error. Warnings describe values the browser will normalize.
+### Task rules
 
-### 3. Open the panel
-
-Tell the user to double-click `project-manager.html`.
-
-In Chromium:
-
-1. click “打开项目”
-2. select `project-data.json`
-3. allow read/write access if prompted
-4. use “保存” to write changes back to the same JSON
-
-Other browsers fall back to upload/download. The panel never needs a web server.
-
-## Non-negotiable data rules
-
-- `schemaVersion` is `"1.0.0"`.
-- `revision` is a non-negative integer. Increment it for manual JSON edits.
-- `updatedAt` is an ISO timestamp.
-- Task `id` values are stable and unique.
+- `id` is stable and unique.
+- `key` is optional but unique when present.
 - `parentId: null` means a root task.
-- `order` controls ordering among siblings; use gaps such as `10, 20, 30`.
+- `order` controls ordering only among siblings; use gaps such as `10, 20, 30`.
 - `type` is `task`, `summary`, or `milestone`.
 - `status` is `todo`, `doing`, `blocked`, or `done`.
 - `progress` is an integer from `0` to `100`.
-- `start` and `end` are `YYYY-MM-DD`. `end` includes that day.
+- `start` and `end` are `YYYY-MM-DD`; `end` includes that day.
 - `durationDays` is natural days and must be at least `1`.
-- A milestone has `start === end` and `durationDays: 1`.
-- A task needs `start`, plus `end` or `durationDays`.
-- A summary task normally omits dates; the panel derives them from children.
+- A `task` needs `start`, plus `end` or `durationDays`.
+- A `milestone` has `start === end` and `durationDays: 1`.
+- A `summary` gets dates and progress from its children. The JSON still needs
+  the required `progress` field; set a placeholder such as `0` and let the
+  browser recompute on open. Do not hand-calculate summary dates.
 - `dependsOn` references earlier task IDs and uses `FS`, `SS`, `FF`, or `SF`.
 - `lagUnit` is `calendar` or `working`.
-- Use `extensions` for experimental document-level fields.
+- `assignee` is at most 80 characters.
+- `priority` is optional and is one of `P0`, `P1`, `P2`, or `P3`.
 
-If deleting a task manually, also delete its descendants and every dependency
-that references the removed IDs. The browser UI does this automatically.
-
-## Browser and embedded JavaScript
-
-The HTML is a fully self-contained build:
-
-- CSS and JavaScript are already inlined
-- no external JS file is required
-- no public `window` API is exposed
-- the embedded JavaScript must run in a browser, not with Node
-
-Do not extract, evaluate, or statically rewrite the minified inline JavaScript.
-For data work, edit JSON and run the validator.
-
-If browser automation is necessary, drive the UI with Playwright against the
-`file://` URL:
-
-1. open `project-manager.html`
-2. click `#welcome-open`
-3. provide the JSON through `#file-input` if requested
-4. wait for `#workspace`
-5. use `[data-view='list']`, `[data-view='board']`, or `[data-view='gantt']`
-6. use `#save-button` only when the user wants to exercise browser saving
-
-For headless automation, disable the native picker before navigation so the
-HTML uses the file input fallback:
-
-```js
-await context.addInitScript(() => {
-  Object.defineProperty(window, "showOpenFilePicker", {
-    value: undefined,
-    configurable: true
-  });
-});
-```
+If deleting a task manually, also delete all descendants and every dependency
+entry that references any removed ID. The browser UI does this automatically;
+manual JSON edits do not.
 
 ## Common edits
 
 ### Add a task
 
-1. append a task object with a new stable ID
-2. choose the correct `parentId`
-3. choose an `order` after the existing siblings
-4. add `dependsOn`
-5. validate
+1. Choose a new stable ID.
+2. Choose the correct `parentId`.
+3. Choose an `order` after the existing siblings.
+4. Add dates, status, progress, assignee, tags, and `dependsOn` as needed.
+5. Validate.
 
-### Update progress
+Minimal example:
 
-Set `progress` to an integer. When a non-summary task reaches `100`, also set
-`status: "done"`. For summaries, change children and let the panel recompute.
+```json
+{
+  "id": "task-build",
+  "title": "Build",
+  "type": "task",
+  "parentId": "task-root",
+  "order": 30,
+  "status": "todo",
+  "progress": 0,
+  "start": "2026-01-13",
+  "end": "2026-01-20",
+  "durationDays": 8,
+  "dependsOn": []
+}
+```
 
-### Add a dependency
+### Update a task
 
-On the dependent task:
+Find the task by `id` and change only the requested fields. Do not change its
+`id`. When a non-summary task reaches `100`, set `status: "done"` as well.
+
+### Delete a task
+
+Collect the task, all descendants, and all dependency references to those IDs.
+Remove all of them in one edit, then validate.
+
+### Add or remove a dependency
+
+The dependency lives on the dependent task:
 
 ```json
 {
@@ -163,24 +192,52 @@ On the dependent task:
 }
 ```
 
-Do not create self-dependencies or cycles.
+Do not create self-dependencies, duplicate `taskId + type` pairs, or cycles.
 
-### Reorder
+### Reorder siblings
 
-Change `order` values among siblings only. Reuse gaps of 10.
+Change only the `order` values of tasks that share the same `parentId`. Reuse
+gaps of 10 so later inserts do not require renumbering everything.
 
-## Validation output
+## Validate
 
-`validate-project.mjs` is a standalone Node build of the same validation
-pipeline used by the HTML panel. It checks structure, IDs, dates, parent links,
-dependency links, duplicate dependencies, and parent/dependency cycles.
+Always run:
 
-Exit code `0` means valid. Exit code `1` means errors must be fixed.
-Warnings describe values the browser normalizes, such as summary date fields or
-a `durationDays` that does not match the inclusive date range.
+```bash
+node <skill-dir>/scripts/validate-project.mjs <project-dir>/project-data.json
+```
+
+Use `--json` when another tool or script needs machine-readable output.
+
+- Exit code `0`: valid.
+- Exit code `1`: errors must be fixed.
+- Errors block the edit.
+- Warnings describe values the browser will normalize; they do not block saving.
+- Typical warnings: summary date fields, `durationDays` that does not match the
+  inclusive date range, or a milestone `durationDays` other than 1.
+
+The validator normalizes in memory and does not rewrite the JSON file. The
+browser recomputes summaries when it opens the document.
+
+`validate-project.mjs` is a generated standalone Node build of the same
+validation pipeline used by the HTML panel. Do not edit the generated file.
+
+## Human preview
+
+Only when the user asks to view or interact with the panel, tell them to open
+`project-manager.html`.
+
+In Chromium:
+
+1. click “打开项目”
+2. select `project-data.json`
+3. allow read/write access if prompted
+4. use “保存” to write changes back to the same JSON
+
+Other browsers fall back to upload/download. This preview step is optional and
+is never part of the agent's edit loop.
 
 ## References
 
 - `references/data-model.md`: full field guide and examples
 - `examples/minimal-project.json`: valid empty project
-

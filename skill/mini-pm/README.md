@@ -5,10 +5,23 @@ and creates a canonical JSON project beside it.
 
 ## Create a project
 
+In the current project folder:
+
+```bash
+cd my-project
+node <skill-dir>/scripts/init-project.mjs . --title "My Project"
+node <skill-dir>/scripts/validate-project.mjs project-data.json
+```
+
+Or create a separate folder:
+
 ```bash
 node scripts/init-project.mjs ../../my-project --title "My Project"
 node scripts/validate-project.mjs ../../my-project/project-data.json
 ```
+
+If `project-data.json` already exists, edit it instead of re-running the
+initializer.
 
 Open `my-project/project-manager.html`, load `project-data.json`, and save changes
 from Chromium when write permission is available.
