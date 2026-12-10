@@ -109,3 +109,7 @@ npm run skill:test      # Pi 功能 E2E + token/耗时报告
 - [x] 实现 HTML + JSON 应用
 - [x] 实现 CSV / Excel 导出
 - [x] 通过 `file://` 离线 smoke test（0 个外部网络请求）
+
+## License
+
+MIT. See [LICENSE](./LICENSE).
