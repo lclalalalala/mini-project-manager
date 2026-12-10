@@ -1,0 +1,140 @@
+import { chromium } from "playwright";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const appUrl = pathToFileURL(fileURLToPath(new URL("../dist/project-manager.html", import.meta.url))).href;
+const samplePath = fileURLToPath(new URL("../examples/demo-project.json", import.meta.url));
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({
+  viewport: { width: 1440, height: 960 },
+  acceptDownloads: true
+});
+await context.addInitScript(() => {
+  Object.defineProperty(window, "showSaveFilePicker", { value: undefined, configurable: true });
+});
+const page = await context.newPage();
+const requests = [];
+const errors = [];
+const downloads = await mkdtemp(join(tmpdir(), "mpm-smoke-"));
+
+page.on("request", (request) => requests.push(request.url()));
+page.on("console", (message) => {
+  if (message.type() === "error") errors.push(`console: ${message.text()}`);
+});
+page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+
+try {
+  await page.goto(appUrl, { waitUntil: "load" });
+  await page.locator("#welcome").waitFor({ state: "visible" });
+  await page.locator("#welcome-demo").click();
+  await page.locator("#workspace").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelectorAll(".task-table tbody tr").length >= 7);
+
+  const projectTitle = await page.locator("#project-title").textContent();
+  if (!projectTitle?.includes("官网改版")) throw new Error("demo project title missing");
+  const workingText = await page.locator(".task-table").textContent();
+  if (!workingText?.includes("工作日")) throw new Error("working-day annotation missing");
+
+  await page.locator("#add-task-button").click();
+  await page.locator("#task-title-input").fill("Smoke 新任务");
+  await page.locator("#task-form button[type='submit']").click();
+  await page.waitForFunction(() => document.body.textContent?.includes("Smoke 新任务"));
+
+  await page.locator("[data-view='board']").click();
+  await page.locator(".board-column").first().waitFor({ state: "visible" });
+  const columns = await page.locator(".board-column").count();
+  if (columns !== 4) throw new Error(`expected 4 board columns, got ${columns}`);
+  await page.locator(".task-card").first().locator("select[data-action='status']").selectOption("done");
+  await page.waitForTimeout(200);
+
+  await page.locator("[data-view='gantt']").click();
+  await page.locator(".gantt_container").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelectorAll(".gantt_task_line").length >= 7);
+  const links = await page.locator(".gantt_task_link").count();
+  if (links < 1) throw new Error("gantt dependency links missing");
+
+  const themeBefore = await page.locator("html").getAttribute("data-theme");
+  await page.locator("#theme-button").click();
+  const themeAfter = await page.locator("html").getAttribute("data-theme");
+  if (themeBefore === themeAfter) throw new Error("theme toggle did not change theme");
+
+  await page.locator("#more-button").click();
+  const csvDownloadPromise = page.waitForEvent("download");
+  await page.locator("[data-menu-action='export-csv']").click();
+  const csvDownload = await csvDownloadPromise;
+  const csvPath = join(downloads, "export.csv");
+  await csvDownload.saveAs(csvPath);
+  const csv = await readFile(csvPath, "utf8");
+  if (!csv.startsWith("\uFEFF")) throw new Error("CSV missing UTF-8 BOM");
+  if (!csv.includes("dependsOn")) throw new Error("CSV missing dependency column");
+
+  await page.locator("#more-button").click();
+  const xlsxDownloadPromise = page.waitForEvent("download");
+  await page.locator("[data-menu-action='export-xlsx']").click();
+  const xlsxDownload = await xlsxDownloadPromise;
+  const xlsxPath = join(downloads, "export.xlsx");
+  await xlsxDownload.saveAs(xlsxPath);
+  const xlsx = await readFile(xlsxPath);
+  if (xlsx.length < 1000) throw new Error("XLSX export is unexpectedly small");
+
+  const fileContext = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    acceptDownloads: true
+  });
+  await fileContext.addInitScript(() => {
+    Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true });
+    Object.defineProperty(window, "showSaveFilePicker", { value: undefined, configurable: true });
+  });
+  const filePage = await fileContext.newPage();
+  filePage.on("request", (request) => requests.push(request.url()));
+  filePage.on("console", (message) => {
+    if (message.type() === "error") errors.push(`console: ${message.text()}`);
+  });
+  filePage.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  await filePage.goto(appUrl, { waitUntil: "load" });
+  await filePage.locator("#welcome-open").click();
+  await filePage.waitForTimeout(500);
+  await filePage.locator("#file-input").setInputFiles(samplePath);
+  await filePage.waitForFunction(() => document.querySelector("#file-name")?.textContent?.includes("demo-project.json"));
+  await filePage.locator("[data-view='list']").click();
+  await filePage.waitForFunction(() => document.querySelectorAll(".task-table tbody tr").length === 7);
+
+  await filePage.locator("tr[data-row-id='demo-website'] [data-action='delete']").click();
+  await filePage.locator("#confirm-dialog [data-confirm-ok]").click();
+  await filePage.waitForFunction(() => document.querySelectorAll(".task-table tbody tr").length === 1);
+
+  const saveDownloadPromise = filePage.waitForEvent("download");
+  await filePage.locator("#save-button").click();
+  const saveDownload = await saveDownloadPromise;
+  const savedPath = join(downloads, "saved.json");
+  await saveDownload.saveAs(savedPath);
+  const saved = JSON.parse(await readFile(savedPath, "utf8"));
+  if (saved.revision !== 2) throw new Error(`expected saved revision 2, got ${saved.revision}`);
+  if (saved.tasks.length !== 1) throw new Error(`cascade delete left ${saved.tasks.length} tasks`);
+  if (saved.tasks[0].dependsOn.length !== 0) throw new Error("cascade delete left dangling dependencies");
+
+  const external = requests.filter((url) => /^https?:/i.test(url));
+  if (external.length) throw new Error(`external network requests: ${external.join(", ")}`);
+  if (errors.length) throw new Error(errors.join("\n"));
+
+  console.log(JSON.stringify({
+    ok: true,
+    appUrl,
+    taskRows: 8,
+    cascadeDeleteRemaining: saved.tasks.length,
+    ganttLinks: links,
+    csvBytes: Buffer.byteLength(csv),
+    xlsxBytes: xlsx.length,
+    requests: requests.length,
+    externalRequests: external.length
+  }, null, 2));
+} catch (error) {
+  await page.screenshot({ path: join(tmpdir(), "mpm-smoke-failure.png"), fullPage: true });
+  console.error(error);
+  console.error("console/page errors:", errors);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}
