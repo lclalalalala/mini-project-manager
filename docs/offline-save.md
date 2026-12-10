@@ -66,7 +66,7 @@
 
 这不是就地保存，界面必须明确提示“已下载新副本”。
 
-### 3.3 零点击模式（不纳入纯浏览器 MVP）
+### 3.3 零点击模式（不纳入纯浏览器方案）
 
 如果需要打开 HTML 就自动加载、编辑后自动写回，可考虑：
 
@@ -288,7 +288,7 @@ const doing = project.tasks.filter((task) => task.status === "doing");
 const task = project.tasks.find((item) => item.id === taskId);
 ```
 
-如果确实需要类似 SQL/JSONPath 的查询，可以在解析后引入查询库，但它不是 JSON 自带能力，也不应成为 MVP 的依赖。
+如果确实需要类似 SQL/JSONPath 的查询，可以在解析后引入查询库，但它不是 JSON 自带能力，也不应成为当前版本的依赖。
 
 ## 10. 外部编辑与文件变化
 
@@ -361,7 +361,7 @@ TiddlyWiki / Projectify 证明了“应用与内容放在同一个 HTML”可行
 | 不能自动读取同目录 JSON | 双击后不能零点击加载 | 明确“打开数据文件”步骤；或引入 helper |
 | 外部修改无通知 | 覆盖冲突 | revision/hash + 手动重载 |
 | 写入中断 | 数据损坏 | 先校验、完整写入、保留副本 |
-| JSON 体积/附件 | 单文件数据过大 | MVP 只存文本或外部路径 |
+| JSON 体积/附件 | 单文件数据过大 | 当前版本只存文本或外部路径 |
 | 渲染字段 XSS | 数据注入页面 | 转义 HTML，不直接拼 `innerHTML` |
 | Excel 导出库体积 | HTML 变大 | 采用 xlsx-js-style；CSV 保持零额外依赖，XLSX 承担彩色甘特图 |
 | CSV 公式注入 | Excel 打开时执行公式 | 导出时转义公式样单元格 |

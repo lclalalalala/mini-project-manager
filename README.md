@@ -1,45 +1,58 @@
 # Mini Project Manager
 
-一个完全离线、双击即可运行的 HTML 项目管理工具。应用是一个 HTML 文件，项目数据保存在同目录的 JSON 文件中，支持任务列表、Kanban、Gantt、里程碑、依赖关系与进度追踪。
+一个完全离线、单文件运行的 HTML 项目管理工具。应用本身是一个 HTML 文件，项目数据保存在同目录的可读 JSON 文件中。
 
-> 当前已完成 MVP：单 HTML 应用 + 同目录 JSON，支持任务树、Kanban、DHTMLX 甘特图、依赖、自动汇总与 CSV / Excel 导出。
+**无需服务器，无需账号，运行时不发起任何网络请求。**
 
-## 目标
+任务树、Kanban、Gantt、里程碑、依赖、进度和 CSV / Excel 导出都可以直接从 `file://` 打开使用。
 
-- 创建与切换项目
-- 任务列表、Kanban、Gantt 三种视图共享同一份数据
-- 负责人、里程碑、依赖关系与完成进度
-- 甘特图支持鼠标拖动任务条、拖动两端调整工期、拖动进度点更新进度
-- 甘特图左侧任务行可上下拖动，调整同级任务顺序并写回 `order`
-- 甘特条 hover 显示详情 tooltip 和缩放把手；拖动/缩放时显示实时日期、自然日和工作日
-- 甘特时间轴高亮今日列
-- 海蓝 / 森林 / 日落三套配色，均支持浅色与深色模式
-- HTML 应用运行时零网络请求
-- 同目录 JSON 数据文件，便于人类和 Agent 编辑
-- 人类与 Agent 都可安全修改结构化数据
-- Chromium 授权写回 JSON，其他浏览器下载新副本
-- 导出 CSV 与 Excel `.xlsx`，其中 Excel 含彩色甘特图工作表
+## 为什么做这个项目
 
-## 技术方向
+大多数项目管理工具把重要数据锁在服务里。Mini Project Manager 选择把数据交还给用户：
 
-预研结论采用方案 A，并已按实际依赖落地：
+- **可携带**：复制 HTML 和 JSON 两个文件到任何地方，不需要安装或数据库。
+- **离线优先**：构建产物运行时零外部请求。
+- **人类可读**：可以直接编辑 JSON，也可以放进 Git 或交给脚本处理。
+- **对 Agent 友好**：内置 skill 教编码 Agent 如何编辑和校验项目，不需要打开浏览器。
+- **多视图同步**：同一份数据同时驱动任务树、Kanban 和 Gantt。
 
-- Gantt：DHTMLX Gantt Community Edition 10.1.1（MIT）
-- Kanban：SortableJS + 自定义 DOM
-- 任务列表：原生 HTML table/tree
-- 校验：Zod 4
-- 构建：TypeScript + Vite + vite-plugin-singlefile
-- 校验产物：共享校验模块 + 浏览器内联 + 独立 Node CLI
-- JSON 解析：浏览器原生 `JSON.parse`
-- 唯一数据源：同目录 `project-data.json`
-- 导出：CSV + Excel `.xlsx`（xlsx-js-style，SheetJS CE + cell styles，Apache-2.0）
+## 功能
 
-详细论证见 [研究文档](./docs/README.md)。
-功能范围见 [功能需求清单](./docs/requirements.md)。
+- 任务树：汇总任务、里程碑、负责人、标签、备注和优先级
+- Kanban：拖动任务卡改变状态
+- Gantt：拖动任务条改期、拖动两端调整工期、拖动进度点更新完成度、显示依赖箭头
+- 汇总任务自动计算日期和进度
+- 同时显示自然日和工作日工期
+- 支持 FS / SS / FF / SF 四类依赖，以及自然日 / 工作日 lag
+- 海蓝、森林、日落三套配色，均支持浅色和深色模式
+- 导出 CSV 和 Excel `.xlsx`，Excel 中包含彩色甘特图工作表
+- Chromium 授权后可直接写回同一个 JSON
+- 其他浏览器自动降级为上传 / 下载 JSON
+- 浏览器和独立 Node CLI 共用同一套校验规则
 
 ## 快速开始
 
-直接使用构建产物：
+### 创建一个项目目录
+
+不构建应用也可以直接使用内置的 skill 初始化一个可打开的项目：
+
+```bash
+node skill/mini-pm/scripts/init-project.mjs ./my-project --title "我的项目"
+```
+
+生成内容：
+
+```text
+my-project/
+├── project-manager.html
+├── project-data.json
+├── THIRD_PARTY_NOTICES.md
+└── licenses/
+```
+
+双击 `my-project/project-manager.html`，点击“打开项目”，选择 `project-data.json` 即可。也可以直接点击“载入示例”体验。
+
+### 从源码构建
 
 ```bash
 npm install
@@ -47,69 +60,158 @@ npm run build
 open dist/project-manager.html
 ```
 
-双击 `dist/project-manager.html`，选择同目录的 `dist/project-data.json` 即可试用示例项目；无需安装依赖或启动服务。也可以打开 `dist/project-manager.html` 后点击“载入示例”。
+`npm run build` 会生成完全自包含的 `dist/project-manager.html`，使用时不需要启动开发服务器。
 
-开发模式：
+### 开发模式
 
 ```bash
 npm run dev
 ```
 
-离线 smoke test（需要本机 Chromium；macOS 上需在沙箱外执行）：
+## Agent Skill
+
+`skill/mini-pm` 是给编码 Agent 使用的独立 skill。它的核心任务是直接编辑 canonical 的 `project-data.json`，并证明修改结果是合法的：
+
+1. 读取当前 JSON。
+2. 尽量把相关修改合并到一次写入中。
+3. 运行内置校验器。
+4. 修复所有错误，直到退出码为 `0`。
+
+HTML 面板是给人看的，Agent 不需要浏览器就能添加任务、修改负责人、安排排期、编辑里程碑、删除任务分支或重排同级任务。
+
+发布可分发的 skill：
 
 ```bash
-npm run test:smoke
+npm run skill:publish
 ```
 
-校验一致性测试（不启动浏览器）：
+输出：
 
-```bash
-npm run test:validation
+```text
+dist/mini-pm/
+dist/mini-pm.zip
 ```
 
-Mini Project Manager Agent skill：
+发布包包含 HTML 资源、初始化脚本、校验器、数据模型参考和示例项目。
 
-```bash
-npm run build
-npm run skill:publish   # dist/mini-pm/ + dist/mini-pm.zip
-npm run skill:test      # Pi 功能 E2E + token/耗时报告
+## 工作原理
+
+```text
+project-manager.html                 project-data.json
+├─ 内联 UI 和运行时依赖              ├─ schemaVersion
+├─ 不加载外部脚本                    ├─ revision / updatedAt
+└─ 不保存项目数据                    ├─ project
+        │                            └─ tasks[]
+        │
+        ├─ JSON.parse → normalize → schema + graph validation
+        ├─ ProjectStore（唯一真相源）
+        ├─ 任务树 / Kanban / Gantt 渲染
+        └─ CSV / XLSX 导出
 ```
 
-浏览器不会自动读取同目录文件。首次需要选择一次数据文件；之后打开 HTML 会默认尝试恢复上次的 JSON，Chromium 有权限时直接加载，否则点击一次重新授权（也可在提示中选择“每次访问都允许”）。若要求完全零点击，需要本地 helper（见 [离线保存与导出](./docs/offline-save.md)）。
+浏览器只有在用户选择文件或授权后才能读写 JSON，不能静默发现同目录文件。Chromium 可以记住文件句柄并在下次打开时重新申请写权限；其他浏览器会下载新的 JSON 副本。
+
+浏览器和 Node 校验器共用同一份源码：
+
+```text
+src/model/validate-document.ts
+        ├─ 内联进 project-manager.html
+        └─ 构建为 skill/mini-pm/scripts/validate-project.mjs
+```
+
+独立校验器是生成文件，不要手工修改。
+
+## 数据模型
+
+canonical 数据文件是 JSON：
+
+```json
+{
+  "schemaVersion": "1.0.0",
+  "revision": 1,
+  "updatedAt": "2026-01-01T09:00:00.000Z",
+  "project": {
+    "id": "proj-example",
+    "title": "Example Project",
+    "timezone": "Asia/Shanghai"
+  },
+  "tasks": []
+}
+```
+
+任务日期使用 `YYYY-MM-DD`，`end` 包含当天。`durationDays` 是自然日工期。里程碑要求 `start === end` 且 `durationDays: 1`。汇总任务的日期和进度由浏览器根据子任务计算。
+
+完整字段说明见 [docs/data-model.md](./docs/data-model.md)。
 
 ## 项目结构
 
 ```text
 .
-├── README.md
-├── docs/          # 预研、架构、数据模型、导出与 MVP 蓝图
-├── src/           # TypeScript 应用、共享校验与 Node CLI 入口
-├── scripts/       # 构建、校验一致性测试、smoke test
-├── examples/      # 示例项目 JSON
-├── dist/          # 构建产物（project-manager.html + project-data.json + licenses）
+├── src/                  # TypeScript 应用、共享校验、Node CLI 入口
+├── skill/mini-pm/        # Agent skill 和预构建单文件 HTML
+├── scripts/              # 构建、校验、parity test、smoke test、E2E
+├── docs/                 # 设计说明、数据模型、导出与浏览器限制
+├── examples/             # 示例项目 JSON
+├── index.html            # Vite 开发入口
+├── package.json
 └── THIRD_PARTY_NOTICES.md
 ```
 
-## 开发约定
+## 开发
 
-- 源码可使用 TypeScript / Vite，但构建产物必须只有一个 HTML 应用；数据文件单独分发
-- 数据只保存在同目录 JSON 中，不以 `localStorage` 作为项目数据源
-- 浏览器只能通过用户选择/授权访问 JSON，不能静默发现同目录文件
-- 视图由统一 `ProjectStore` 派生，组件内部状态不得写回项目数据
-- 保存前必须通过结构和依赖图校验
-- 浏览器与 Agent CLI 共用 `src/model/validate-document.ts`，不要复制校验规则
-- 优先保证键盘操作、移动端布局和深色模式
-- 颜色统一放在 `src/theme.css`；组件只使用语义变量，详见 [配色系统](./docs/theme-system.md)
+```bash
+npm install
+npm run dev              # Vite 开发服务器
+npm run build            # 类型检查 + 构建单文件 HTML + 重建校验器
+npm run validator:build  # 只重新生成独立校验器
+```
 
-## 状态
+## 测试
 
-- [x] 初始化仓库
-- [x] 完成完全离线 HTML + JSON 方案预研
-- [x] 完成组件选型与 MVP 蓝图
-- [x] 实现 HTML + JSON 应用
-- [x] 实现 CSV / Excel 导出
-- [x] 通过 `file://` 离线 smoke test（0 个外部网络请求）
+```bash
+npm run test:validation  # 浏览器 / CLI 校验一致性，不启动浏览器
+npm run test:smoke       # 对构建后的 file:// 应用做 Playwright smoke test
+npm run skill:test       # Pi 功能 E2E + token / 工具耗时报告
+```
+
+`npm run test:smoke` 需要本机 Chromium；在 macOS 上需要在 Codex 工作区沙箱外执行。
+
+`npm run skill:test` 需要 `pi` CLI 和模型网络访问。测试会从空目录开始，让 Agent 初始化工作区、创建任务树、安排依赖、修改任务和里程碑、删除分支、重排同级任务并校验结果。
+
+最近一次性能记录见 [docs/skill-performance.md](./docs/skill-performance.md)。
+
+## 设计约定
+
+- HTML 运行时必须自包含：不依赖 CDN、外部字体、图片或脚本。
+- `project-data.json` 是唯一的项目数据源；`localStorage` 不能成为第二份数据。
+- 所有视图都从 `ProjectStore` 渲染，组件不保存独立的任务副本。
+- 保存前必须通过结构和依赖图校验。
+- 浏览器和 CLI 必须共用同一份校验源码。
+- 颜色统一放在 `src/theme.css`，组件只使用语义变量。
+
+更多说明：
+
+- [架构与数据流](./docs/architecture.md)
+- [离线文件访问与保存行为](./docs/offline-save.md)
+- [CSV / Excel 导出格式](./docs/export-formats.md)
+- [配色系统](./docs/theme-system.md)
+- [功能需求](./docs/requirements.md)
+
+## 限制
+
+- 浏览器不能静默发现同目录 JSON，用户必须选择文件或授权。
+- Firefox 和 Safari 只支持上传 / 下载，不支持原地写回。
+- 当前版本没有后端、多人同步、自动排期或关键路径引擎。
+- 汇总任务的日期和进度在浏览器打开前可能不是最新值，面板加载时会重新计算。
+
+## 贡献
+
+欢迎提交 Issue 和 Pull Request。请保持改动聚焦，遵循 Conventional Commits，并在提交前运行相关测试。
+
+不要提交 `dist/`、`node_modules/` 或日志文件。`skill/mini-pm/scripts/validate-project.mjs` 是有意提交的生成文件，用来保证 skill 在没有 `npm install` 时也能工作；需要更新时运行 `npm run validator:build`。
 
 ## License
 
-MIT. See [LICENSE](./LICENSE).
+MIT。详见 [LICENSE](./LICENSE)。
+
+第三方许可证和声明见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) 以及各 `licenses/` 目录。

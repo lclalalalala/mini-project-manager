@@ -32,7 +32,7 @@
 | --- | --- | --- |
 | Gantt | DHTMLX Gantt Community Edition 10.1.1（MIT） | 时间轴、层级任务、里程碑、四类依赖、进度、拖动缩放、tooltip 与同级行排序 |
 | Kanban | SortableJS + 自定义 DOM | 同列排序、跨列移动，事件回写 `status` 与 `order` |
-| 任务列表 | 原生 HTML table/tree | MVP 的增删改、层级展开与折叠 |
+| 任务列表 | 原生 HTML table/tree | 当前版本的增删改、层级展开与折叠 |
 | 校验 | Zod / Zod Mini | JSON 解析后的对象结构校验与清晰的错误信息 |
 | 构建 | TypeScript + Vite + vite-plugin-singlefile | 类型约束、开发体验、单 HTML 应用输出 |
 | 数据 | 同目录 `project-data.json` | 唯一 canonical 项目数据 |
@@ -40,7 +40,7 @@
 
 ### 2.1 需求判定
 
-| 需求 | 预研判断 | 说明 |
+| 需求 | 实现判断 | 说明 |
 | --- | --- | --- |
 | 完全离线、无 CDN | 可满足 | 构建阶段内联 |
 | 双击 HTML、无需 Server | 可满足 | 必须做 `file://` smoke test |
@@ -51,7 +51,7 @@
 | 静默覆盖原文件 | 不可满足 | 浏览器安全模型不允许 |
 | 用户授权后覆盖 | Chromium 可满足 | File System Access API |
 | Firefox/Safari 保存 | 需要改造 | 下载新 JSON 副本 |
-| 自动排期、关键路径、资源负载 | 需要改造或商业版 | 不进入 MVP |
+| 自动排期、关键路径、资源负载 | 需要改造或商业版 | 不进入当前版本 |
 | CSV / Excel 导出 | 可满足 | 用户主动导出，不是 canonical |
 
 ### 2.2 为什么选择 JSON sidecar
@@ -90,9 +90,9 @@ Kanban 的核心逻辑很小：
 
 SortableJS 已经覆盖同列排序、跨列移动和事件输出。完整 Kanban 套件通常还会引入自己的 board/card/store 模型，增加 canonical JSON 与组件内部状态不一致的风险。
 
-### 3.2 为什么 MVP 不引入 Tabulator
+### 3.2 为什么当前版本不引入 Tabulator
 
-Tabulator 能提供嵌套数据树、展开收起、筛选排序和行内编辑，但会带来 bundle、适配和样式成本。MVP 先用原生 table/tree 验证核心模型；只有确认需要冻结列、复杂筛选和批量编辑后，再评估引入。
+Tabulator 能提供嵌套数据树、展开收起、筛选排序和行内编辑，但会带来 bundle、适配和样式成本。当前版本先用原生 table/tree 验证核心模型；只有确认需要冻结列、复杂筛选和批量编辑后，再评估引入。
 
 ## 4. 组件判断
 
@@ -103,7 +103,7 @@ Tabulator 能提供嵌套数据树、展开收起、筛选排序和行内编辑�
 - 覆盖 hierarchical tasks、milestone、FS/SS/FF/SF 四类依赖；
 - 支持 inline editing、filter、drag-and-drop、同级行排序、project summary、zoom 和自定义时间尺度；
 - 可用于 plain JavaScript，并带 TypeScript 类型定义；
-- 自动排期、关键路径和资源管理不属于 MVP。
+- 自动排期、关键路径和资源管理不属于当前版本。
 
 必须注意：
 
@@ -123,7 +123,7 @@ SVAR OSS core 可覆盖 summary task、milestone、四类依赖、层级、拖�
 
 ### 4.4 任务树
 
-MVP 使用原生 table、缩进、展开按钮和受控编辑即可。树形交互需要额外关注键盘操作与 `aria-expanded`，不要只实现鼠标点击。
+当前版本使用原生 table、缩进、展开按钮和受控编辑即可。树形交互需要额外关注键盘操作与 `aria-expanded`，不要只实现鼠标点击。
 
 ## 5. HTML + JSON 运行架构
 
@@ -302,13 +302,13 @@ export default defineConfig({
 
 ### 7.2 容易破坏单 HTML 应用目标的技术点
 
-| 技术点 | 风险 | MVP 策略 |
+| 技术点 | 风险 | 当前版本策略 |
 | --- | --- | --- |
 | 动态 import / lazy route | 产生外部 chunk | 避免 |
 | `public/` 资产 | 构建后仍是外部文件 | 改为源码 import 或内嵌 |
 | SVG | 外部文件或 CSS 引用 | inline SVG、字符串或 data URI |
-| Web Worker | 独立脚本或 Blob 加载 | MVP 避免；必要时 Blob worker |
-| WASM | 独立 binary 和异步加载 | MVP 不引入 |
+| Web Worker | 独立脚本或 Blob 加载 | 当前版本避免；必要时 Blob worker |
+| WASM | 独立 binary 和异步加载 | 当前版本不引入 |
 | 自定义字体 | 外部字体文件 | 优先系统字体；必须内嵌时 base64 |
 | 大图片/附件 | HTML 体积失控 | 只存文本备注或外部路径 |
 | 多页面/History Router | 依赖 Server 或额外 HTML | 单页面 tab/hash |
@@ -338,7 +338,7 @@ export default defineConfig({
 ### 8.2 性能
 
 - 每次 Store 变更都全量重绘三个视图可能在任务量大时变慢；
-- MVP 先测量真实任务数量下的表现，再决定是否做增量更新或虚拟化；
+- 当前版本先测量真实任务数量下的表现，再决定是否做增量更新或虚拟化；
 - Gantt 渲染、XLSX 导出和大列表 DOM 数量应纳入 PoC 体积/性能预算。
 
 ### 8.3 安全
@@ -360,11 +360,11 @@ export default defineConfig({
 
 所有浏览器都必须通过 `file://` 加载 smoke test。
 
-预研实测（Chromium headless，macOS）：`file://` 是 secure context，`showOpenFilePicker`、`showSaveFilePicker`、`showDirectoryPicker` 均存在；`fetch('./project-data.json')` 和 XHR 读取同目录文件失败；`<input type="file">` 读取和 IndexedDB 可用。原生文件选择器的实际交互仍需人工验收。
+实测（Chromium headless，macOS）：`file://` 是 secure context，`showOpenFilePicker`、`showSaveFilePicker`、`showDirectoryPicker` 均存在；`fetch('./project-data.json')` 和 XHR 读取同目录文件失败；`<input type="file">` 读取和 IndexedDB 可用。原生文件选择器的实际交互仍需人工验收。
 
 ## 9. 结论
 
-方案 A 能把开发资源集中在统一任务模型、跨视图同步、JSON 读写、数据校验、导出和 Agent 编辑边界上。只有确认任务表需要 Excel 级高级筛选、冻结列和批量编辑后，才引入 Tabulator；只有确认自动排期、关键路径或资源管理是刚需后，才评估商业 Gantt 能力。
+当前技术组合能把开发资源集中在统一任务模型、跨视图同步、JSON 读写、数据校验、导出和 Agent 编辑边界上。只有确认任务表需要 Excel 级高级筛选、冻结列和批量编辑后，才引入 Tabulator；只有确认自动排期、关键路径或资源管理是刚需后，才评估商业 Gantt 能力。
 
 JSON 是 canonical；YAML 仅作为可选导入/导出；CSV / Excel 是只读导出视图。详细导出方案见 [CSV / Excel 导出方案](./export-formats.md)。
 
