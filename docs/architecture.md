@@ -70,15 +70,17 @@
 
 如果接受“每次访问单独授权”，Chromium 纯浏览器可以复用 IndexedDB 中的文件 handle，只弹一次权限提示而不重新选文件；仍需用户手势，不是零点击。
 
-## 3. 五套候选组合
+## 3. 选型取舍
 
-| 方案 | 组件组合 | 覆盖 | 成本 | 结论 |
-| --- | --- | --- | --- | --- |
-| A 平衡型 | DHTMLX CE + SortableJS + 原生树 + Zod + Vite singlefile | 完全满足 | 低—中 | 最推荐 |
-| B UI 优先 | SVAR Svelte Gantt OSS + SortableJS + Svelte + Zod | 核心满足 | 中 | 适合统一 Svelte 技术栈 |
-| C Grid 优先 | DHTMLX CE + SortableJS + Tabulator + Zod | 完全满足 | 中—高 | 确认需要高级 Grid 时使用 |
-| D 最轻量 | Frappe Gantt + SortableJS + 原生表格 + Zod Mini | 需要改造 | 低 | 层级、里程碑需自建 |
-| E 传统 JS | jsGantt Improved + SortableJS + 原生表格 + Zod | 需要改造 | 低 | 备选 |
+当前组合之所以成立，是因为每个组件只承担边界清晰的职责：
+
+| 决策 | 原因 |
+| --- | --- |
+| Gantt 使用 DHTMLX CE | 层级、里程碑、四类依赖、拖拽、缩放和行排序都由成熟组件覆盖 |
+| Kanban 只使用 SortableJS | 看板核心只是状态分组与跨列拖拽，不需要再引入一套 board/store |
+| 任务列表使用原生 table/tree | 先验证数据模型与编辑流程，避免第二个大型 Grid 的 bundle 和状态成本 |
+| 校验使用 Zod 4 | 浏览器与 Node 共用同一份结构校验，错误信息稳定 |
+| 构建使用 Vite singlefile | 源码可以使用 TypeScript 和 npm 依赖，产物仍然是一个自包含 HTML |
 
 ### 3.1 为什么不直接上完整 Kanban 套件
 
@@ -115,7 +117,7 @@ Tabulator 能提供嵌套数据树、展开收起、筛选排序和行内编辑�
 
 ### 4.2 SVAR
 
-SVAR OSS core 可覆盖 summary task、milestone、四类依赖、层级、拖拽、resize、进度编辑、inline editor 和筛选排序。但会更深地绑定 Svelte 5 或 React 生态，更适合作为方案 B。
+SVAR OSS core 可覆盖 summary task、milestone、四类依赖、层级、拖拽、resize、进度编辑、inline editor 和筛选排序，但会更深地绑定 Svelte 5 或 React 生态，因此当前版本未采用。
 
 ### 4.3 Frappe Gantt
 
