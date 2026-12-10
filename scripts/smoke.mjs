@@ -96,7 +96,7 @@ try {
   if (Math.abs(todayLine.bottom - todayLine.lastRowBottom) > 2) {
     throw new Error("gantt today line does not end at the last task row");
   }
-  if (!todayLine.todayCellCenter || Math.abs(todayLine.center - todayLine.todayCellCenter) > 2) {
+  if (!todayLine.todayCellCenter || Math.abs(todayLine.center - todayLine.todayCellCenter) > 1) {
     throw new Error("gantt today line is not centered in today's column");
   }
   const ganttText = await page.locator(".gantt_container").textContent();
