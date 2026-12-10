@@ -60,6 +60,22 @@ try {
   const themeAfter = await page.locator("html").getAttribute("data-theme");
   if (themeBefore === themeAfter) throw new Error("theme toggle did not change theme");
 
+  await page.locator("[data-view='list']").click();
+  const dateBeforeDrag = await page.locator("tr[data-row-id='demo-design'] .date-cell").textContent();
+  await page.locator("[data-view='gantt']").click();
+  await page.waitForSelector(".gantt_task_line");
+  const dragBar = page.locator(".gantt_task_line", { hasText: "视觉稿与组件规范" });
+  const dragBox = await dragBar.boundingBox();
+  await page.mouse.move(dragBox.x + dragBox.width / 2, dragBox.y + dragBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(dragBox.x + dragBox.width / 2 + 40, dragBox.y + dragBox.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  if (await page.locator("#task-dialog[open]").count()) throw new Error("drag opened task dialog");
+  await page.locator("[data-view='list']").click();
+  const dateAfterDrag = await page.locator("tr[data-row-id='demo-design'] .date-cell").textContent();
+  if (dateBeforeDrag === dateAfterDrag) throw new Error("gantt drag did not update task dates");
+
   await page.locator("#more-button").click();
   const csvDownloadPromise = page.waitForEvent("download");
   await page.locator("[data-menu-action='export-csv']").click();
