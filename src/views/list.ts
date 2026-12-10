@@ -93,6 +93,7 @@ export function renderListView(root: HTMLElement, options: ListViewOptions): voi
             ${STATUSES.map((status) => `<option value="${status}"${task.status === status ? " selected" : ""}>${STATUS_LABELS[status]}</option>`).join("")}
           </select>
         </td>
+        <td><span class="${task.assignee ? "assignee" : "assignee is-empty"}">${escapeHtml(task.assignee ?? "未分配")}</span></td>
         <td><span class="priority ${priorityClass(task.priority)}">${escapeHtml(priorityLabel(task.priority))}</span></td>
         <td>
           <div class="progress-cell">
@@ -134,6 +135,7 @@ export function renderListView(root: HTMLElement, options: ListViewOptions): voi
             <tr>
               <th scope="col">任务</th>
               <th scope="col">状态</th>
+              <th scope="col">负责人</th>
               <th scope="col">优先级</th>
               <th scope="col">进度</th>
               <th scope="col">日期 / 工期</th>

@@ -27,6 +27,7 @@ const taskSchema = z.object({
   durationDays: z.number().int().min(1).optional(),
   dependsOn: z.array(dependencySchema),
   priority: z.enum(["P0", "P1", "P2", "P3"]).optional(),
+  assignee: z.string().max(80).optional(),
   notes: z.string().optional(),
   tags: z.array(z.string()).optional()
 }).passthrough();

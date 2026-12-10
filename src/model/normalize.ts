@@ -7,6 +7,7 @@ export function normalizeDocument(input: ProjectDocument): ProjectDocument {
 
   for (const task of document.tasks) {
     task.title = task.title.trim();
+    task.assignee = task.assignee?.trim() || undefined;
     task.tags = task.tags?.map((tag) => tag.trim()).filter(Boolean);
     if (task.type === "summary") continue;
 

@@ -26,6 +26,7 @@ export interface ProjectTask {
   durationDays?: number;
   dependsOn: Dependency[];
   priority?: Priority;
+  assignee?: string;
   notes?: string;
   tags?: string[];
 }

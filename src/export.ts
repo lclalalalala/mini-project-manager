@@ -15,6 +15,7 @@ const CSV_HEADERS = [
   "end",
   "durationDays",
   "priority",
+  "assignee",
   "tags",
   "notes",
   "dependsOn",
@@ -49,6 +50,7 @@ export function buildCsv(document: ProjectDocument): string {
       task.end ?? "",
       task.durationDays ?? "",
       task.priority ?? "",
+      task.assignee ?? "",
       (task.tags ?? []).join("|"),
       task.notes ?? "",
       encodeDependencies(task),
@@ -66,8 +68,8 @@ export function buildWorkbook(document: ProjectDocument): XLSX.WorkBook {
   const workbook = XLSX.utils.book_new();
   const tasks = document.tasks.map((task) => ({
     id: task.id,
-    key: task.key ?? "",
-    title: task.title,
+    key: safeCell(task.key ?? ""),
+    title: safeCell(task.title),
     type: task.type,
     parentId: task.parentId ?? "",
     order: task.order,
@@ -77,8 +79,9 @@ export function buildWorkbook(document: ProjectDocument): XLSX.WorkBook {
     end: task.end ?? "",
     durationDays: task.durationDays ?? effectiveDuration(task),
     priority: task.priority ?? "",
-    tags: (task.tags ?? []).join("|"),
-    notes: task.notes ?? ""
+    assignee: safeCell(task.assignee ?? ""),
+    tags: safeCell((task.tags ?? []).join("|")),
+    notes: safeCell(task.notes ?? "")
   }));
 
   const tasksSheet = XLSX.utils.json_to_sheet(tasks, {
@@ -95,6 +98,7 @@ export function buildWorkbook(document: ProjectDocument): XLSX.WorkBook {
       "end",
       "durationDays",
       "priority",
+      "assignee",
       "tags",
       "notes"
     ]
@@ -102,9 +106,9 @@ export function buildWorkbook(document: ProjectDocument): XLSX.WorkBook {
 
   const dependencies = document.tasks.flatMap((task) => task.dependsOn.map((dependency) => ({
     taskId: task.id,
-    taskTitle: task.title,
+    taskTitle: safeCell(task.title),
     dependsOnTaskId: dependency.taskId,
-    dependsOnTitle: document.tasks.find((item) => item.id === dependency.taskId)?.title ?? "",
+    dependsOnTitle: safeCell(document.tasks.find((item) => item.id === dependency.taskId)?.title ?? ""),
     type: dependency.type,
     lagDays: dependency.lagDays ?? 0,
     lagUnit: dependency.lagUnit ?? "calendar"
@@ -119,7 +123,7 @@ export function buildWorkbook(document: ProjectDocument): XLSX.WorkBook {
     ["revision", document.revision],
     ["updatedAt", document.updatedAt],
     ["project.id", document.project.id],
-    ["project.title", document.project.title],
+    ["project.title", safeCell(document.project.title)],
     ["project.timezone", document.project.timezone]
   ]);
 
@@ -130,6 +134,7 @@ export function buildWorkbook(document: ProjectDocument): XLSX.WorkBook {
     ["progress", "0—100"],
     ["start / end", "YYYY-MM-DD；end 包含当天"],
     ["durationDays", "自然日"],
+    ["assignee", "负责人姓名，自由文本"],
     ["dependsOn", "JSON 中是数组；CSV 中为 taskId:type[:lagDays[:lagUnit]]"],
     ["lagUnit", "calendar（自然日）/ working（工作日）"],
     ["revision", "每次保存递增"]

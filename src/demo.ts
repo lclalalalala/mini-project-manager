@@ -17,6 +17,7 @@ export function createDemoDocument(): ProjectDocument {
       status: "doing",
       progress: 0,
       dependsOn: [],
+      assignee: "项目组",
       notes: "示例汇总任务：日期和进度由子任务自动计算。"
     },
     {
@@ -32,6 +33,7 @@ export function createDemoDocument(): ProjectDocument {
       end: date(-4),
       dependsOn: [],
       priority: "P1",
+      assignee: "需求组",
       tags: ["research"],
       notes: "确认目标用户、页面清单和验收标准。"
     },
@@ -48,6 +50,7 @@ export function createDemoDocument(): ProjectDocument {
       end: date(1),
       dependsOn: [{ taskId: "demo-req", type: "FS", lagDays: 0, lagUnit: "calendar" }],
       priority: "P1",
+      assignee: "设计组",
       tags: ["design", "web"]
     },
     {
@@ -63,6 +66,7 @@ export function createDemoDocument(): ProjectDocument {
       end: date(6),
       dependsOn: [{ taskId: "demo-design", type: "FS", lagDays: 1, lagUnit: "working" }],
       priority: "P0",
+      assignee: "前端组",
       tags: ["web", "frontend"]
     },
     {
@@ -78,6 +82,7 @@ export function createDemoDocument(): ProjectDocument {
       end: date(9),
       dependsOn: [{ taskId: "demo-req", type: "SS", lagDays: 2, lagUnit: "calendar" }],
       priority: "P2",
+      assignee: "内容组",
       tags: ["content"]
     },
     {
@@ -97,6 +102,7 @@ export function createDemoDocument(): ProjectDocument {
         { taskId: "demo-content", type: "FS", lagDays: 0, lagUnit: "working" }
       ],
       priority: "P0",
+      assignee: "发布组",
       tags: ["release"]
     },
     {
@@ -112,6 +118,7 @@ export function createDemoDocument(): ProjectDocument {
       end: date(12),
       dependsOn: [{ taskId: "demo-launch", type: "FS", lagDays: 1, lagUnit: "working" }],
       priority: "P3",
+      assignee: "项目组",
       tags: ["planning"]
     }
   ];

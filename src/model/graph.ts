@@ -37,6 +37,9 @@ export function validateGraph(document: ProjectDocument): ValidationIssue[] {
     if (task.priority && !PRIORITIES.includes(task.priority as Priority)) {
       issues.push({ code: "priority", taskId: task.id, message: `任务 ${task.id} 的优先级无效` });
     }
+    if (task.assignee && task.assignee.length > 80) {
+      issues.push({ code: "assignee", taskId: task.id, message: `任务 ${task.id} 的负责人名称过长` });
+    }
     validateDates(task, issues);
   }
 

@@ -46,6 +46,8 @@ export function openTaskDialog(options: TaskDialogOptions): void {
   const blockedIds = task ? new Set([task.id, ...getDescendantIds(project, task.id)]) : new Set<string>();
   const parentOptions = flattenTree(project).filter(({ task: item }) => !blockedIds.has(item.id));
   const dependencyOptions = flattenTree(project).filter(({ task: item }) => item.id !== task?.id);
+  const assigneeOptions = [...new Set(project.tasks.map((item) => item.assignee).filter((value): value is string => Boolean(value)))]
+    .sort((left, right) => left.localeCompare(right, "zh-CN"));
   const newOrder = Math.max(0, ...project.tasks.map((item) => item.order)) + 1;
   const initialType = task?.type ?? "task";
   const initialStart = task?.start ?? todayISO();
@@ -129,9 +131,18 @@ export function openTaskDialog(options: TaskDialogOptions): void {
         </div>
         <p class="field-hint" id="summary-hint" hidden>汇总任务的日期和进度由子任务自动计算。</p>
       </fieldset>
-      <div class="field">
-        <label for="task-tags-input">标签 <span class="hint">用逗号分隔</span></label>
-        <input id="task-tags-input" name="tags" type="text" autocomplete="off" value="${escapeHtml((task?.tags ?? []).join(", "))}" placeholder="design, web">
+      <div class="field-row">
+        <div class="field">
+          <label for="task-assignee-input">负责人</label>
+          <input id="task-assignee-input" name="assignee" type="text" maxlength="80" autocomplete="off" list="assignee-options" value="${escapeHtml(task?.assignee ?? "")}" placeholder="例如：林晓">
+          <datalist id="assignee-options">
+            ${assigneeOptions.map((assignee) => `<option value="${escapeHtml(assignee)}"></option>`).join("")}
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="task-tags-input">标签 <span class="hint">用逗号分隔</span></label>
+          <input id="task-tags-input" name="tags" type="text" autocomplete="off" value="${escapeHtml((task?.tags ?? []).join(", "))}" placeholder="design, web">
+        </div>
       </div>
       <div class="field">
         <label for="task-notes-input">备注</label>
@@ -269,6 +280,7 @@ export function openTaskDialog(options: TaskDialogOptions): void {
     const key = (form.elements.namedItem("key") as HTMLInputElement).value.trim();
     const rank = Number((form.elements.namedItem("order") as HTMLInputElement).value) || newOrder;
     const progress = type === "summary" ? 0 : Number(progressInput.value);
+    const assignee = (form.elements.namedItem("assignee") as HTMLInputElement).value.trim();
     const tags = (form.elements.namedItem("tags") as HTMLInputElement).value
       .split(/[,，]/)
       .map((tag) => tag.trim())
@@ -310,6 +322,7 @@ export function openTaskDialog(options: TaskDialogOptions): void {
       type,
       status,
       priority,
+      assignee: assignee || undefined,
       parentId: parentValue || null,
       key: key || undefined,
       order: rank,

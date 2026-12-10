@@ -59,7 +59,10 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
       <div class="gantt-shell">
         <div class="gantt-toolbar">
           <div class="gantt-legend">
-            <span class="legend-item"><span class="legend-swatch"></span>任务</span>
+            <span class="legend-item"><span class="legend-swatch is-status-todo"></span>待办</span>
+            <span class="legend-item"><span class="legend-swatch is-status-doing"></span>进行中</span>
+            <span class="legend-item"><span class="legend-swatch is-status-blocked"></span>受阻</span>
+            <span class="legend-item"><span class="legend-swatch is-status-done"></span>已完成</span>
             <span class="legend-item"><span class="legend-swatch is-summary"></span>汇总</span>
             <span class="legend-item"><span class="legend-swatch is-milestone"></span>里程碑</span>
             <span class="legend-item"><span class="legend-swatch is-today"></span>今天</span>
@@ -162,11 +165,12 @@ function initializeGantt(target: HTMLElement): void {
   gantt.config.show_progress = true;
   gantt.config.row_height = 38;
   gantt.config.bar_height = 20;
-  gantt.config.grid_width = 342;
+  gantt.config.grid_width = 410;
   gantt.config.min_column_width = 34;
   gantt.config.scale_height = 52;
   gantt.config.columns = [
-    { name: "text", label: "任务", tree: true, width: 210, resize: true },
+    { name: "text", label: "任务", tree: true, width: 180, resize: true },
+    { name: "assignee", label: "负责人", align: "left", width: 64, template: (task) => escapeHtml((task as { assignee?: string }).assignee ?? "") },
     { name: "start_date", label: "开始", align: "center", width: 74 },
     { name: "duration", label: "天", align: "center", width: 40 }
   ];
@@ -178,6 +182,8 @@ function initializeGantt(target: HTMLElement): void {
     date.getDay() === 0 || date.getDay() === 6 ? "mpm-weekend" : "";
   gantt.templates.grid_date_format = (date: Date) =>
     new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric" }).format(date);
+  gantt.templates.task_class = (_start: Date, _end: Date, task) =>
+    `mpm-status-${(task as { status?: string }).status ?? "todo"}`;
   if (taskClickHandler !== null) {
     try {
       gantt.detachEvent(taskClickHandler as string);
@@ -292,6 +298,7 @@ function toGanttData(document: ProjectDocument, rows: TaskRow[]): { data: unknow
       progress: Math.max(0, Math.min(1, task.progress / 100)),
       type: task.type === "summary" ? "project" : task.type === "milestone" ? "milestone" : "task",
       readonly: task.type === "summary",
+      assignee: task.assignee ?? "",
       status: task.status,
       overdue: isOverdue(task)
     };

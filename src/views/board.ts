@@ -163,6 +163,7 @@ function card(task: ProjectTask): string {
       </div>
       <div class="task-card-meta">
         <span>${escapeHtml(dateText)}${escapeHtml(working)}</span>
+        ${task.assignee ? `<span class="assignee">@${escapeHtml(task.assignee)}</span>` : ""}
         ${overdue ? `<span class="badge badge-overdue">逾期</span>` : ""}
         ${task.key ? `<span class="task-key">${escapeHtml(task.key)}</span>` : ""}
       </div>

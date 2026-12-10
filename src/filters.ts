@@ -46,6 +46,7 @@ export function matchesTask(task: ProjectTask, filters: Filters): boolean {
   const haystack = [
     task.title,
     task.key ?? "",
+    task.assignee ?? "",
     task.notes ?? "",
     ...(task.tags ?? [])
   ]
