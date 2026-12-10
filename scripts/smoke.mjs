@@ -97,6 +97,36 @@ try {
   }
   const ganttText = await page.locator(".gantt_container").textContent();
   if (!ganttText?.includes("设计组")) throw new Error("assignee missing from gantt grid");
+  const milestoneBar = page.locator(".gantt_task_line.gantt_milestone").first();
+  const milestoneContent = milestoneBar.locator(".gantt_task_content");
+  const milestoneBox = await milestoneContent.boundingBox();
+  if (!milestoneBox) throw new Error("gantt milestone content missing");
+  await page.mouse.move(milestoneBox.x + milestoneBox.width / 2, milestoneBox.y + milestoneBox.height / 2);
+  await page.waitForTimeout(220);
+  const milestoneHover = await milestoneBar.evaluate((element) => {
+    const content = element.querySelector(".gantt_task_content");
+    const before = getComputedStyle(element, "::before");
+    const after = getComputedStyle(element, "::after");
+    return {
+      cursor: content ? getComputedStyle(content).cursor : "",
+      beforeOpacity: before.opacity,
+      beforeVisibility: before.visibility,
+      afterOpacity: after.opacity,
+      afterVisibility: after.visibility
+    };
+  });
+  if (milestoneHover.cursor !== "ew-resize") throw new Error("gantt milestone cursor is not ew-resize");
+  if (
+    milestoneHover.beforeOpacity !== "1"
+    || milestoneHover.afterOpacity !== "1"
+    || milestoneHover.beforeVisibility !== "visible"
+    || milestoneHover.afterVisibility !== "visible"
+  ) {
+    throw new Error("gantt milestone hover handles are not visible");
+  }
+  const taskCursor = await page.locator(".gantt_bar_task .gantt_task_content", { hasText: "视觉稿与组件规范" })
+    .evaluate((element) => getComputedStyle(element).cursor);
+  if (taskCursor !== "ew-resize") throw new Error("gantt task cursor is not ew-resize");
 
   const themeBefore = await page.locator("html").getAttribute("data-theme");
   await page.locator("#theme-button").click();
@@ -147,6 +177,29 @@ try {
   await page.locator("[data-view='list']").click();
   const dateAfterDrag = await page.locator("tr[data-row-id='demo-design'] .date-cell").textContent();
   if (dateBeforeDrag === dateAfterDrag) throw new Error("gantt drag did not update task dates");
+
+  await page.locator("[data-view='gantt']").click();
+  await page.waitForSelector(".gantt_row[task_id='demo-design']");
+  await page.waitForTimeout(150);
+  const orderBeforeMove = await page.evaluate(() => window.gantt.getChildren("demo-website").map(String));
+  if (orderBeforeMove[0] !== "demo-req" || orderBeforeMove[1] !== "demo-design") {
+    throw new Error(`unexpected gantt order before row drag: ${orderBeforeMove.join(",")}`);
+  }
+  const sourceRow = await page.locator(".gantt_row[task_id='demo-design']").boundingBox();
+  const targetRow = await page.locator(".gantt_row[task_id='demo-req']").boundingBox();
+  if (!sourceRow || !targetRow) throw new Error("gantt rows for vertical reorder missing");
+  await page.mouse.move(sourceRow.x + 120, sourceRow.y + sourceRow.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(targetRow.x + 120, targetRow.y + 4, { steps: 15 });
+  await page.waitForTimeout(220);
+  await page.mouse.up();
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".toast")].some((element) => element.textContent?.includes("已调整")));
+  await page.waitForFunction(() => window.gantt.getChildren("demo-website").map(String)[0] === "demo-design");
+  const orderAfterMove = await page.evaluate(() => window.gantt.getChildren("demo-website").map(String));
+  if (orderAfterMove[0] !== "demo-design" || orderAfterMove[1] !== "demo-req") {
+    throw new Error(`gantt vertical reorder failed: ${orderAfterMove.join(",")}`);
+  }
 
   await page.locator("#more-button").click();
   const csvDownloadPromise = page.waitForEvent("download");

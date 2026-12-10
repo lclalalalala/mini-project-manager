@@ -1937,6 +1937,11 @@ output {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
+.gantt_task_line.gantt_bar_task .gantt_task_content,
+.gantt_task_line.gantt_milestone .gantt_task_content {
+  cursor: ew-resize !important;
+}
+
 .gantt_task_line.gantt_bar_task .gantt_task_drag {
   top: 0;
   display: block;
@@ -1976,6 +1981,38 @@ output {
 
 .gantt_task_line.gantt_bar_task:hover .gantt_task_drag,
 .gantt_task_line.gantt_bar_task:focus-within .gantt_task_drag {
+  opacity: 1;
+}
+
+.gantt_task_line.gantt_milestone::before,
+.gantt_task_line.gantt_milestone::after {
+  content: "";
+  visibility: visible;
+  position: absolute;
+  top: 2px;
+  z-index: 6;
+  width: 2px;
+  height: 10px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.gantt_task_line.gantt_milestone::before {
+  left: -7px;
+}
+
+.gantt_task_line.gantt_milestone::after {
+  right: -7px;
+}
+
+.gantt_task_line.gantt_milestone:hover::before,
+.gantt_task_line.gantt_milestone:hover::after,
+.gantt_task_line.gantt_milestone:has(.gantt_task_content:hover)::before,
+.gantt_task_line.gantt_milestone:has(.gantt_task_content:hover)::after {
   opacity: 1;
 }
 

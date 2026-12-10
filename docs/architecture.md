@@ -30,7 +30,7 @@
 
 | 层 | 选型 | 作用 |
 | --- | --- | --- |
-| Gantt | DHTMLX Gantt Community Edition 10.1.1（MIT） | 时间轴、层级任务、里程碑、四类依赖、进度、拖动与缩放 |
+| Gantt | DHTMLX Gantt Community Edition 10.1.1（MIT） | 时间轴、层级任务、里程碑、四类依赖、进度、拖动缩放与同级行排序 |
 | Kanban | SortableJS + 自定义 DOM | 同列排序、跨列移动，事件回写 `status` 与 `order` |
 | 任务列表 | 原生 HTML table/tree | MVP 的增删改、层级展开与折叠 |
 | 校验 | Zod / Zod Mini | JSON 解析后的对象结构校验与清晰的错误信息 |
@@ -101,7 +101,7 @@ Tabulator 能提供嵌套数据树、展开收起、筛选排序和行内编辑�
 适合作为首选 Gantt：
 
 - 覆盖 hierarchical tasks、milestone、FS/SS/FF/SF 四类依赖；
-- 支持 inline editing、filter、drag-and-drop、project summary、zoom 和自定义时间尺度；
+- 支持 inline editing、filter、drag-and-drop、同级行排序、project summary、zoom 和自定义时间尺度；
 - 可用于 plain JavaScript，并带 TypeScript 类型定义；
 - 自动排期、关键路径和资源管理不属于 MVP。
 

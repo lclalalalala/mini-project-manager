@@ -25,6 +25,9 @@ let taskDragStartHandler: string | number | null = null;
 let taskDragHandler: string | number | null = null;
 let taskDragMoveHandler: string | number | null = null;
 let taskDragCancelHandler: string | number | null = null;
+let rowDragStartHandler: string | number | null = null;
+let rowDragBeforeEndHandler: string | number | null = null;
+let rowDragEndHandler: string | number | null = null;
 let lastDragAt = 0;
 let pointerDown: { x: number; y: number } | null = null;
 let dragTooltip: HTMLElement | null = null;
@@ -71,7 +74,7 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
             <span class="legend-item"><span class="legend-swatch is-milestone"></span>里程碑</span>
             <span class="legend-item"><span class="legend-swatch is-today"></span>今天</span>
             <span class="legend-item">${icon("link", "icon-sm")} 依赖</span>
-            <span class="gantt-hint">拖动任务条移动，拖两端调整工期，拖进度点改进度</span>
+            <span class="gantt-hint">拖动任务条移动，拖两端调整工期，拖进度点改进度，拖表格行上下排序</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px">
             <div class="scale-switch" role="group" aria-label="时间尺度">
@@ -167,6 +170,8 @@ function initializeGantt(target: HTMLElement): void {
   gantt.config.open_tree_initially = true;
   gantt.config.show_links = true;
   gantt.config.show_progress = true;
+  gantt.config.order_branch = "marker";
+  gantt.config.order_branch_free = false;
   gantt.config.row_height = 38;
   gantt.config.bar_height = 20;
   gantt.config.grid_width = 410;
@@ -228,6 +233,24 @@ function initializeGantt(target: HTMLElement): void {
   detachGanttEvent(taskDragCancelHandler);
   taskDragCancelHandler = gantt.attachEvent("onTaskDragCancel", () => {
     hideGanttDragTooltip();
+  });
+  detachGanttEvent(rowDragStartHandler);
+  rowDragStartHandler = gantt.attachEvent("onRowDragStart", () => {
+    const options = currentOptions;
+    return !options || !filtersActive(options.filters);
+  });
+  detachGanttEvent(rowDragBeforeEndHandler);
+  rowDragBeforeEndHandler = gantt.attachEvent("onBeforeRowDragEnd", (id, parent) => {
+    const options = currentOptions;
+    if (!options || filtersActive(options.filters)) return false;
+    const task = options.store.getTask(String(id));
+    if (!task) return false;
+    const targetParent = Number(parent) === 0 ? null : String(parent);
+    return task.parentId === targetParent;
+  });
+  detachGanttEvent(rowDragEndHandler);
+  rowDragEndHandler = gantt.attachEvent("onRowDragEnd", (id) => {
+    syncGanttOrder(String(id));
   });
   target.addEventListener("mousedown", (event) => {
     if (event.button === 0) pointerDown = { x: event.clientX, y: event.clientY };
@@ -391,6 +414,35 @@ function syncGanttDrag(taskId: string, mode: string): void {
       showToast(message);
     } catch (error) {
       showToast(error instanceof Error ? error.message : "调整任务失败", "error");
+      if (root) renderGanttView(root, options);
+    }
+  }, 0);
+}
+
+function syncGanttOrder(taskId: string): void {
+  const options = currentOptions;
+  if (!options || filtersActive(options.filters)) return;
+  const task = options.store.getTask(taskId);
+  if (!task) return;
+
+  const siblings = options.store.snapshot.tasks
+    .filter((item) => item.parentId === task.parentId)
+    .sort((left, right) => left.order - right.order || left.title.localeCompare(right.title, "zh-CN"));
+  const orderedIds = gantt.getChildren(task.parentId ?? 0).map(String);
+  if (orderedIds.length !== siblings.length) return;
+
+  const updates = orderedIds
+    .map((id, index) => ({ id, patch: { order: (index + 1) * 10 } }))
+    .filter(({ id, patch }) => options.store.getTask(id)?.order !== patch.order);
+  if (!updates.length) return;
+
+  const root = currentRoot;
+  window.setTimeout(() => {
+    try {
+      options.store.updateTasks(updates);
+      showToast(`已调整「${task.title}」的显示顺序`);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "调整顺序失败", "error");
       if (root) renderGanttView(root, options);
     }
   }, 0);
