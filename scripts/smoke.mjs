@@ -75,6 +75,17 @@ try {
   });
   if (!barColors.summary || !barColors.doing) throw new Error("gantt bar color check failed");
   if (barColors.summary === barColors.doing) throw new Error("summary bar shares the doing-task color");
+  const todayLine = await page.locator(".mpm-today-line").evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      width: rect.width,
+      height: rect.height,
+      background: getComputedStyle(element).backgroundColor
+    };
+  });
+  if (todayLine.width <= 0 || todayLine.height <= 0 || todayLine.background === "rgba(0, 0, 0, 0)") {
+    throw new Error("gantt today line is not visible");
+  }
   const ganttText = await page.locator(".gantt_container").textContent();
   if (!ganttText?.includes("设计组")) throw new Error("assignee missing from gantt grid");
 
