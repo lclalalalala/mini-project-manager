@@ -12,6 +12,8 @@
 | Zod | [文档](https://zod.dev/) · [GitHub](https://github.com/colinhacks/zod) |
 | Vite SingleFile | [GitHub](https://github.com/richardtallent/vite-plugin-singlefile) |
 | File System Access API | [MDN](https://developer.mozilla.org/docs/Web/API/File_System_API) |
+| File System Access 持久权限 | [Chrome for Developers](https://developer.chrome.com/blog/persistent-permissions-for-the-file-system-access-api) |
+| `FileSystemHandle.requestPermission()` | [MDN](https://developer.mozilla.org/docs/Web/API/FileSystemHandle/requestPermission) |
 | YAML 1.2 规范 | [yaml.org](https://yaml.org/spec/1.2.2/) |
 | `yaml` 解析库 | [文档](https://eemeli.org/yaml/) · [GitHub](https://github.com/eemeli/yaml) |
 | `js-yaml` 解析库 | [GitHub](https://github.com/nodeca/js-yaml) |

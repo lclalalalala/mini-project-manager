@@ -128,6 +128,42 @@ async function pickYaml(): Promise<OpenedProject> {
 
 它仍然需要用户手势和授权，不会让应用自动获得整个磁盘或同目录的访问权。
 
+### 4.3 每次访问只授权、不重新选文件
+
+如果用户接受“每次访问单独授权”，Chromium 可以做到“不再重新选文件”：
+
+1. 第一次访问：用户选择一次 `project-data.yaml`（或选择项目文件夹）；
+2. 应用把 handle 存入 IndexedDB；
+3. 下次访问：从 IndexedDB 取出 handle；
+4. 用户点击“授权访问数据文件”；
+5. 调用 `requestPermission({ mode: "readwrite" })`；
+6. 浏览器弹出权限提示，用户选择“仅本次允许”或“每次访问都允许”；
+7. 授权后自动读取；本次会话内的保存可以静默写回。
+
+```ts
+const permission = await handle.queryPermission({ mode: "readwrite" });
+
+if (permission !== "granted") {
+  const result = await handle.requestPermission({ mode: "readwrite" });
+  if (result !== "granted") throw new Error("未获得数据文件权限");
+}
+```
+
+关键限制：
+
+- `requestPermission()` 必须由用户手势（点击/按键）触发，不能在页面加载时自动弹窗；
+- Chrome 120+ 的提示会提供“Allow on every visit”（每次访问都允许），用户主动选择后可获得持久权限；
+- 如果用户选择“Allow this time”（仅本次允许），下次会话仍需一次授权；
+- 不能用 `navigator.permissions.request('filesystem')` 申请宽泛的文件系统权限；
+- 普通网页的设置页没有“预授权整个磁盘”入口；
+- 企业策略 `FileSystemReadAskForUrls` / `FileSystemWriteAskForUrls` 也只控制“是否允许询问”，不是静默授权。
+
+`file://` 的额外注意：
+
+- Chromium 中 `file://` 页面的 IndexedDB 可用，且实测会按 `file://` 共享存储；
+- 文件 handle 能否跨浏览器重启复用，取决于 Chrome 版本和 `file://` 权限实现，必须在目标版本实测；
+- 如果 handle 失效，退回“重新选择文件”即可，不应阻断应用。
+
 ## 5. 读取与解析 YAML
 
 ```ts
