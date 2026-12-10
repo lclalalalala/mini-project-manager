@@ -79,11 +79,14 @@ try {
     const rect = element.getBoundingClientRect();
     const rows = document.querySelectorAll(".gantt_data_area .gantt_task_row");
     const lastRow = rows[rows.length - 1]?.getBoundingClientRect();
+    const todayCell = document.querySelector(".gantt_task_cell.mpm-today-cell")?.getBoundingClientRect();
     return {
       width: rect.width,
       height: rect.height,
+      center: rect.left + rect.width / 2,
       bottom: rect.bottom,
       lastRowBottom: lastRow?.bottom ?? 0,
+      todayCellCenter: todayCell ? todayCell.left + todayCell.width / 2 : 0,
       background: getComputedStyle(element).backgroundColor
     };
   });
@@ -92,6 +95,9 @@ try {
   }
   if (Math.abs(todayLine.bottom - todayLine.lastRowBottom) > 2) {
     throw new Error("gantt today line does not end at the last task row");
+  }
+  if (!todayLine.todayCellCenter || Math.abs(todayLine.center - todayLine.todayCellCenter) > 2) {
+    throw new Error("gantt today line is not centered in today's column");
   }
   const ganttText = await page.locator(".gantt_container").textContent();
   if (!ganttText?.includes("设计组")) throw new Error("assignee missing from gantt grid");
