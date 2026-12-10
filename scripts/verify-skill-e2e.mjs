@@ -54,6 +54,10 @@ function assertDocument(document) {
   if (Number.isFinite(startedAt) && Date.parse(document.updatedAt) < startedAt - 5_000) {
     throw new Error(`updatedAt was not refreshed during this test: ${document.updatedAt}`);
   }
+  const initAt = process.env.E2E_INIT_AT ? Date.parse(process.env.E2E_INIT_AT) : NaN;
+  if (Number.isFinite(initAt) && Date.parse(document.updatedAt) < initAt) {
+    throw new Error(`updatedAt predates project initialization: ${document.updatedAt}`);
+  }
   if (document.tasks?.length !== 9) {
     throw new Error(`Expected 9 tasks, got ${document.tasks?.length}`);
   }

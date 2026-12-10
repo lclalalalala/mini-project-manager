@@ -55,6 +55,7 @@ let validatorRuns = 0;
 let readHtmlAsset = false;
 let modifiedHtmlAsset = false;
 let broadFilesystemSearch = false;
+let initializationCompletedAt = null;
 let finalText = "";
 
 for (const event of events) {
@@ -150,10 +151,21 @@ for (const event of events) {
       read.bytes += bytes;
       readStats.set(path, read);
     }
+    if (name === "find" || name === "grep" || name === "rg") {
+      const path = String(callInfo.arguments?.path ?? "");
+      if (path === "/" || path === "~" || /^\/(Users|home|root)(\/|$)/.test(path)) {
+        broadFilesystemSearch = true;
+      }
+      if (name !== "find" && /project-manager\.html/i.test(path)) {
+        readHtmlAsset = true;
+      }
+    }
     if (name === "bash") {
       const command = String(callInfo.arguments?.command ?? "");
       const touchesHtml = /project-manager\.html/i.test(command);
-      if (touchesHtml && /\b(cat|head|tail|sed|less|more|grep|rg|awk|node|python|python3|perl|ruby|php|deno|bun)\b/i.test(command)) {
+      const shellReader = /\b(cat|head|tail|sed|less|more|grep|rg|awk)\b/i.test(command);
+      const codeReader = /\b(node|python|python3|perl|ruby|php|deno|bun)\b[^\n]*(readFile|readFileSync|open\s*\(|fs\.|read_text)/i.test(command);
+      if (touchesHtml && (shellReader || codeReader)) {
         readHtmlAsset = true;
       }
       if (touchesHtml && /(^|\s)(>|>>|tee|cp|mv|sed\s+-i)\b|\bopen\s*\([^)]*["']w["']|\bwriteFile\b/i.test(command)) {
@@ -170,6 +182,12 @@ for (const event of events) {
     }
     if (name === "bash" && /\bnode\b[^\n]*validate-project\.mjs/.test(String(callInfo.arguments?.command ?? ""))) {
       validatorRuns += 1;
+    }
+    if (name === "bash" && /\binit-project\.mjs\b/.test(String(callInfo.arguments?.command ?? ""))) {
+      const timestamp = typeof result.timestamp === "number"
+        ? result.timestamp
+        : Date.parse(String(result.timestamp ?? ""));
+      if (Number.isFinite(timestamp)) initializationCompletedAt = timestamp;
     }
   }
   calls.push(call);
@@ -249,6 +267,9 @@ const report = {
   provider: turns.at(-1)?.message?.provider ?? null,
   thinkingLevel: turns.at(-1)?.message?.thinkingLevel ?? null,
   startedAt: session.timestamp ?? null,
+  initializationCompletedAt: initializationCompletedAt === null
+    ? null
+    : new Date(initializationCompletedAt).toISOString(),
   durationMs,
   modelCalls: calls.length,
   turns: calls.length,

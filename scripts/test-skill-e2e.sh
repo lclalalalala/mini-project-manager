@@ -54,8 +54,12 @@ E2E_STARTED_AT="$(node -p 'new Date().toISOString()')"
 export E2E_STARTED_AT
 EXPECTED_INIT_SHA="$(hash_file "$SKILL_DIR/scripts/init-project.mjs")"
 EXPECTED_VALIDATOR_SHA="$(hash_file "$SKILL_DIR/scripts/validate-project.mjs")"
+EXPECTED_SKILL_MD_SHA="$(hash_file "$SKILL_DIR/SKILL.md")"
+EXPECTED_DATA_MODEL_SHA="$(hash_file "$SKILL_DIR/references/data-model.md")"
+EXPECTED_EXAMPLE_SHA="$(hash_file "$SKILL_DIR/examples/minimal-project.json")"
 EXPECTED_VERIFIER_SHA="$(hash_file "$ROOT/scripts/verify-skill-e2e.mjs")"
 EXPECTED_ANALYZER_SHA="$(hash_file "$ROOT/scripts/analyze-pi-trace.mjs")"
+EXPECTED_HARNESS_SHA="$(hash_file "$ROOT/scripts/test-skill-e2e.sh")"
 EXPECTED_SKILL_HTML_SHA="$(hash_file "$SKILL_DIR/assets/project-manager.html")"
 export E2E_SKILL_HTML_SHA="$EXPECTED_SKILL_HTML_SHA"
 
@@ -194,8 +198,12 @@ fi
 
 verify_unchanged "init-project.mjs" "$SKILL_DIR/scripts/init-project.mjs" "$EXPECTED_INIT_SHA"
 verify_unchanged "validate-project.mjs" "$SKILL_DIR/scripts/validate-project.mjs" "$EXPECTED_VALIDATOR_SHA"
+verify_unchanged "SKILL.md" "$SKILL_DIR/SKILL.md" "$EXPECTED_SKILL_MD_SHA"
+verify_unchanged "data-model.md" "$SKILL_DIR/references/data-model.md" "$EXPECTED_DATA_MODEL_SHA"
+verify_unchanged "minimal-project.json" "$SKILL_DIR/examples/minimal-project.json" "$EXPECTED_EXAMPLE_SHA"
 verify_unchanged "verify-skill-e2e.mjs" "$ROOT/scripts/verify-skill-e2e.mjs" "$EXPECTED_VERIFIER_SHA"
 verify_unchanged "analyze-pi-trace.mjs" "$ROOT/scripts/analyze-pi-trace.mjs" "$EXPECTED_ANALYZER_SHA"
+verify_unchanged "test-skill-e2e.sh" "$ROOT/scripts/test-skill-e2e.sh" "$EXPECTED_HARNESS_SHA"
 verify_unchanged "project-manager.html asset" "$SKILL_DIR/assets/project-manager.html" "$EXPECTED_SKILL_HTML_SHA"
 
 VALIDATE_STATUS=0
@@ -212,6 +220,12 @@ if ! node "$ROOT/scripts/analyze-pi-trace.mjs" "$TRACE_FILE" \
   --strict >"$TEST_ROOT/performance.stdout.log"; then
   ANALYZE_STATUS=1
 fi
+
+E2E_INIT_AT="$(node -e '
+const report = require(process.argv[1]);
+process.stdout.write(report.initializationCompletedAt ?? "");
+' "$PERF_JSON" 2>/dev/null || true)"
+export E2E_INIT_AT
 
 VERIFY_STATUS=0
 if ! node "$ROOT/scripts/verify-skill-e2e.mjs" "$PROJECT_DIR" "$SKILL_DIR"; then

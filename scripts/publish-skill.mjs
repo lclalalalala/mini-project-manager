@@ -38,8 +38,10 @@ const packageJson = JSON.parse(await readFile(join(root, "package.json"), "utf8"
 const html = await readFile(join(publishedDir, "assets", "project-manager.html"));
 const validator = await readFile(join(publishedDir, "scripts", "validate-project.mjs"));
 let sourceCommit = null;
+let sourceDirty = false;
 try {
   sourceCommit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  sourceDirty = execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }).trim().length > 0;
 } catch {
   // Publishing does not require a git checkout.
 }
@@ -48,7 +50,9 @@ const manifest = {
   name: "mini-pm",
   version: packageJson.version,
   publishedAt: new Date().toISOString(),
-  sourceCommit,
+  sourceHead: sourceCommit,
+  sourceCommit: sourceDirty ? null : sourceCommit,
+  sourceDirty,
   html: "assets/project-manager.html",
   htmlBytes: html.length,
   htmlSha256: sha256(html),
