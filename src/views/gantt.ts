@@ -29,8 +29,6 @@ let taskDragCancelHandler: string | number | null = null;
 let rowDragStartHandler: string | number | null = null;
 let rowDragBeforeEndHandler: string | number | null = null;
 let rowDragEndHandler: string | number | null = null;
-let fullscreenExpandHandler: string | number | null = null;
-let fullscreenCollapseHandler: string | number | null = null;
 let tooltipReadyHandler: string | number | null = null;
 let pluginsInitialized = false;
 let ganttDragging = false;
@@ -89,7 +87,6 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
               <button type="button" data-gantt-scale="month" aria-pressed="${scale === "month"}">月</button>
             </div>
             <button class="btn btn-small btn-ghost" type="button" data-gantt-today>今天</button>
-            <button class="btn btn-small btn-ghost" type="button" data-gantt-fullscreen aria-pressed="false">全屏</button>
           </div>
         </div>
         <div class="dhtmlx-gantt-host" id="mpm-gantt-host"></div>
@@ -117,14 +114,6 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
         gantt.showDate(new Date());
       } catch {
         // The current range may not include today.
-      }
-      return;
-    }
-    if ((event.target as Element).closest("[data-gantt-fullscreen]")) {
-      try {
-        gantt.ext.fullscreen?.toggle();
-      } catch (error) {
-        showToast(error instanceof Error ? error.message : "无法进入全屏", "error");
       }
       return;
     }
@@ -166,7 +155,7 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
 function initializeGantt(target: HTMLElement): void {
   const dark = document.documentElement.dataset.theme === "dark";
   if (!pluginsInitialized) {
-    gantt.plugins({ tooltip: true, fullscreen: true });
+    gantt.plugins({ tooltip: true });
     pluginsInitialized = true;
   }
   detachGanttEvent(tooltipReadyHandler);
@@ -285,14 +274,6 @@ function initializeGantt(target: HTMLElement): void {
   taskDragCancelHandler = gantt.attachEvent("onTaskDragCancel", () => {
     ganttDragging = false;
     hideGanttDragTooltip();
-  });
-  detachGanttEvent(fullscreenExpandHandler);
-  fullscreenExpandHandler = gantt.attachEvent("onExpand", () => {
-    updateFullscreenUi(true);
-  });
-  detachGanttEvent(fullscreenCollapseHandler);
-  fullscreenCollapseHandler = gantt.attachEvent("onCollapse", () => {
-    updateFullscreenUi(false);
   });
   detachGanttEvent(rowDragStartHandler);
   rowDragStartHandler = gantt.attachEvent("onRowDragStart", () => {
@@ -589,30 +570,6 @@ function ensureDragTooltip(): HTMLElement {
 
 function hideGanttDragTooltip(): void {
   if (dragTooltip) dragTooltip.hidden = true;
-}
-
-function updateFullscreenUi(active: boolean): void {
-  const button = currentRoot?.querySelector<HTMLButtonElement>("[data-gantt-fullscreen]");
-  if (button) {
-    button.textContent = active ? "退出全屏" : "全屏";
-    button.setAttribute("aria-pressed", String(active));
-  }
-
-  let exitButton = document.querySelector<HTMLButtonElement>(".gantt-fullscreen-exit");
-  if (!active) {
-    exitButton?.remove();
-    return;
-  }
-  if (!exitButton) {
-    exitButton = document.createElement("button");
-    exitButton.type = "button";
-    exitButton.className = "gantt-fullscreen-exit";
-    exitButton.textContent = "退出全屏";
-    exitButton.addEventListener("click", () => {
-      gantt.ext.fullscreen?.collapse();
-    });
-    document.body.append(exitButton);
-  }
 }
 
 function readScrollState(): { x: number; y: number } | null {

@@ -1937,6 +1937,12 @@ output {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
+.gantt_task_link,
+.gantt_task_link * {
+  pointer-events: none !important;
+  cursor: default !important;
+}
+
 .gantt_task_line.gantt_bar_task .gantt_task_content,
 .gantt_task_line.gantt_milestone .gantt_task_content {
   cursor: ew-resize !important;
@@ -2056,26 +2062,6 @@ output {
 
 .mpm-gantt-tooltip-row {
   color: color-mix(in srgb, var(--surface) 76%, var(--text));
-}
-
-.gantt-fullscreen-exit {
-  position: fixed;
-  top: 14px;
-  right: 14px;
-  z-index: 10000;
-  padding: 7px 12px;
-  border: 1px solid color-mix(in srgb, var(--border) 58%, transparent);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font: 600 12px var(--font);
-  box-shadow: var(--shadow-lg);
-  cursor: pointer;
-}
-
-.gantt-fullscreen-exit:hover {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 
 @media (max-width: 820px) {

@@ -59,6 +59,9 @@ try {
   await page.locator("[data-view='gantt']").click();
   await page.locator(".gantt_container").waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelectorAll(".gantt_task_line").length >= 7);
+  if (await page.locator("[data-gantt-fullscreen]").count()) {
+    throw new Error("gantt fullscreen entry should be removed");
+  }
   const links = await page.locator(".gantt_task_link").count();
   if (links < 1) throw new Error("gantt dependency links missing");
   for (const status of ["todo", "doing", "blocked", "done"]) {
@@ -118,12 +121,19 @@ try {
   await page.mouse.move(5, 5);
   await page.waitForTimeout(80);
 
-  await page.locator("[data-gantt-fullscreen]").click();
-  await page.waitForFunction(() => Boolean(document.fullscreenElement));
-  await page.waitForSelector(".gantt-fullscreen-exit");
-  await page.locator(".gantt-fullscreen-exit").click();
-  await page.waitForFunction(() => !document.fullscreenElement);
-  await page.waitForFunction(() => document.querySelectorAll(".gantt_task_line").length >= 7);
+  const linkPointerState = await page.evaluate(() => {
+    const link = document.querySelector(".gantt_task_link");
+    if (!link) return null;
+    return {
+      link: getComputedStyle(link).pointerEvents,
+      descendants: [...link.querySelectorAll("*")].every(
+        (element) => getComputedStyle(element).pointerEvents === "none"
+      )
+    };
+  });
+  if (!linkPointerState || linkPointerState.link !== "none" || !linkPointerState.descendants) {
+    throw new Error("gantt dependency links should not capture pointer events");
+  }
   const milestoneBar = page.locator(".gantt_task_line.gantt_milestone").first();
   const milestoneContent = milestoneBar.locator(".gantt_task_content");
   const milestoneBox = await milestoneContent.boundingBox();
