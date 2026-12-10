@@ -29,6 +29,7 @@
 - 导出：CSV + Excel `.xlsx`
 
 详细论证见 [研究文档](./docs/README.md)。
+功能范围见 [功能需求清单](./docs/requirements.md)。
 
 ## 快速开始
 

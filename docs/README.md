@@ -51,6 +51,7 @@
 
 | 文档 | 内容 |
 | --- | --- |
+| [功能需求清单](./requirements.md) | P0/P1/P2 功能范围、验收点、暂不纳入项与待确认问题 |
 | [架构与选型](./architecture.md) | 目标、需求判定、五套组合、HTML + JSON 运行架构、ProjectStore、构建约束 |
 | [数据模型与校验](./data-model.md) | canonical JSON、TypeScript 接口、图校验、加载顺序、Agent 编辑协议 |
 | [离线保存与导出](./offline-save.md) | 同目录权限、File System Access API、JSON 读写、下载回退、冲突检测 |
