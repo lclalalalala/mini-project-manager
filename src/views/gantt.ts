@@ -1,11 +1,13 @@
 import { gantt } from "dhtmlx-gantt";
 import "dhtmlx-gantt/codebase/dhtmlxgantt.css";
-import type { Filters, ProjectDocument } from "../types";
+import type { Filters, ProjectDocument, ProjectTask } from "../types";
 import { filtersActive, isOverdue, visibleRows, type TaskRow } from "../filters";
-import { addDays, daysInclusive, parseISODate, todayISO } from "../model/date";
-import { escapeHtml, icon } from "../ui";
+import { addDays, daysInclusive, formatRange, parseISODate, toISODate, todayISO } from "../model/date";
+import type { ProjectStore } from "../store";
+import { escapeHtml, icon, showToast } from "../ui";
 
 export interface GanttViewOptions {
+  store: ProjectStore;
   document: ProjectDocument;
   filters: Filters;
   onEdit: (taskId: string) => void;
@@ -16,13 +18,19 @@ type GanttScale = "day" | "week" | "month";
 
 let scale: GanttScale = "day";
 let host: HTMLElement | null = null;
+let currentRoot: HTMLElement | null = null;
 let currentOptions: GanttViewOptions | null = null;
 let taskClickHandler: string | number | null = null;
+let taskDragStartHandler: string | number | null = null;
+let taskDragHandler: string | number | null = null;
+let lastDragAt = 0;
+let pointerDown: { x: number; y: number } | null = null;
 
 const LINK_TYPES = { FS: "0", SS: "1", FF: "2", SF: "3" } as const;
 
 export function renderGanttView(root: HTMLElement, options: GanttViewOptions): void {
   currentOptions = options;
+  currentRoot = root;
   const rows = visibleRows(options.document, options.filters);
 
   if (!rows.length) {
@@ -56,6 +64,7 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
             <span class="legend-item"><span class="legend-swatch is-milestone"></span>里程碑</span>
             <span class="legend-item"><span class="legend-swatch is-today"></span>今天</span>
             <span class="legend-item">${icon("link", "icon-sm")} 依赖</span>
+            <span class="gantt-hint">拖动任务条移动，拖两端调整工期，拖进度点改进度</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px">
             <div class="scale-switch" role="group" aria-label="时间尺度">
@@ -142,9 +151,9 @@ function initializeGantt(target: HTMLElement): void {
   gantt.config.work_time = false;
   gantt.config.round_dnd_dates = true;
   gantt.config.auto_scheduling = false;
-  gantt.config.drag_move = false;
-  gantt.config.drag_resize = false;
-  gantt.config.drag_progress = false;
+  gantt.config.drag_move = true;
+  gantt.config.drag_resize = true;
+  gantt.config.drag_progress = true;
   gantt.config.drag_links = false;
   gantt.config.details_on_create = false;
   gantt.config.details_on_dblclick = false;
@@ -177,13 +186,45 @@ function initializeGantt(target: HTMLElement): void {
     }
   }
   taskClickHandler = gantt.attachEvent("onTaskClick", (id, event) => {
+    if (Date.now() - lastDragAt < 350) return false;
     const target = event?.target as Element | undefined;
     if (target?.closest(".gantt_tree_icon")) return true;
     currentOptions?.onEdit(String(id));
     return false;
   });
+  detachGanttEvent(taskDragStartHandler);
+  taskDragStartHandler = gantt.attachEvent("onBeforeTaskDrag", (id, mode) => {
+    lastDragAt = Date.now();
+    const task = currentOptions?.store.getTask(String(id));
+    if (!task || task.type === "summary") return false;
+    if (mode === "progress") return task.type === "task";
+    return true;
+  });
+  detachGanttEvent(taskDragHandler);
+  taskDragHandler = gantt.attachEvent("onAfterTaskDrag", (id, mode) => {
+    lastDragAt = Date.now();
+    syncGanttDrag(String(id), mode);
+  });
+  target.addEventListener("mousedown", (event) => {
+    if (event.button === 0) pointerDown = { x: event.clientX, y: event.clientY };
+  }, true);
+  target.addEventListener("mouseup", (event) => {
+    if (pointerDown && (Math.abs(event.clientX - pointerDown.x) > 4 || Math.abs(event.clientY - pointerDown.y) > 4)) {
+      lastDragAt = Date.now();
+    }
+    pointerDown = null;
+  }, true);
   gantt.init(target);
   host = target;
+}
+
+function detachGanttEvent(handler: string | number | null): void {
+  if (handler === null) return;
+  try {
+    gantt.detachEvent(handler as string);
+  } catch {
+    // The previous instance may already be destroyed.
+  }
 }
 
 function applyScale(): void {
@@ -250,7 +291,7 @@ function toGanttData(document: ProjectDocument, rows: TaskRow[]): { data: unknow
       open: true,
       progress: Math.max(0, Math.min(1, task.progress / 100)),
       type: task.type === "summary" ? "project" : task.type === "milestone" ? "milestone" : "task",
-      readonly: true,
+      readonly: task.type === "summary",
       status: task.status,
       overdue: isOverdue(task)
     };
@@ -282,6 +323,63 @@ function toGanttData(document: ProjectDocument, rows: TaskRow[]): { data: unknow
   });
 
   return { data, links };
+}
+
+function syncGanttDrag(taskId: string, mode: string): void {
+  const options = currentOptions;
+  if (!options) return;
+  const source = options.store.getTask(taskId);
+  if (!source) return;
+  const dragged = gantt.getTask(taskId);
+  let patch: Partial<ProjectTask> | null = null;
+  let message = "";
+
+  if (mode === "progress") {
+    if (source.type !== "task") return;
+    const progress = Math.max(0, Math.min(100, Math.round(Number(dragged.progress) * 100)));
+    if (progress === source.progress) return;
+    patch = { progress };
+    if (progress >= 100) patch.status = "done";
+    else if (source.status === "done") patch.status = "doing";
+    message = `已更新「${source.title}」进度：${progress}%`;
+  } else {
+    const start = dateValueToISO(dragged.start_date);
+    if (!start) return;
+    let end = dateValueToISO(dragged.end_date);
+    if (source.type === "milestone") {
+      end = start;
+    } else {
+      if (!end) return;
+      end = addDays(end, -1);
+      if (end < start) end = start;
+    }
+    const durationDays = daysInclusive(start, end);
+    if (source.start === start && source.end === end && source.durationDays === durationDays) return;
+    patch = { start, end, durationDays };
+    message = `已调整「${source.title}」：${formatRange(start, end)} · ${durationDays} 个自然日`;
+  }
+
+  const root = currentRoot;
+  window.setTimeout(() => {
+    try {
+      options.store.updateTask(taskId, patch!);
+      showToast(message);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "调整任务失败", "error");
+      if (root) renderGanttView(root, options);
+    }
+  }, 0);
+}
+
+function dateValueToISO(value: unknown): string | null {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : toISODate(value);
+  }
+  if (typeof value === "string") {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : toISODate(date);
+  }
+  return null;
 }
 
 function readScrollState(): { x: number; y: number } | null {

@@ -443,6 +443,7 @@ function renderView(): void {
     });
   } else {
     renderGanttView(root, {
+      store,
       document: store.snapshot,
       filters,
       onEdit: openTask,

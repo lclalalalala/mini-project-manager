@@ -1032,6 +1032,11 @@ tr:focus-within .row-actions {
   font-size: 10px;
 }
 
+.gantt-hint {
+  color: var(--muted);
+  font-size: 10px;
+}
+
 .legend-item {
   display: inline-flex;
   align-items: center;
