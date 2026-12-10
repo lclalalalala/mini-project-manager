@@ -169,8 +169,8 @@ Agent 直接编辑 JSON 文件，不触碰 HTML 应用代码、样式和事件�
 
 ### 5.2 启动流程
 
-1. 页面加载，显示“打开数据文件”入口；
-2. 用户选择 `project-data.json`，或从 IndexedDB 恢复文件 handle 并请求权限；
+1. 页面加载，默认尝试从 IndexedDB 恢复上一次打开的 JSON；
+2. 有权限时直接读取；无权限时显示“授权访问”或“重新选择文件”，由用户手势触发；
 3. 通过 `File.text()` 读取文本；
 4. 使用原生 `JSON.parse` 转换为普通 JavaScript 对象；
 5. 检查 `schemaVersion`，必要时执行 migration；

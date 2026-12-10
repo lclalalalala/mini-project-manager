@@ -119,6 +119,13 @@ async function pickJson(): Promise<OpenedProject> {
 
 不要在没有 user activation 的情况下自动弹出 picker，也不要把“handle 存在”当成“权限一定仍然有效”。
 
+产品上应表现为“打开 HTML 时默认尝试恢复上一次 JSON”：
+
+- 有持久权限：直接加载，用户无需操作；
+- 权限为 `prompt`：显示一个显著的“授权访问数据文件”按钮；
+- 权限被拒绝或 handle 失效：显示“重新选择 JSON”入口；
+- 不能静默读取，也不能在页面加载时自动弹权限框。
+
 ### 4.2 选择文件夹
 
 `showDirectoryPicker()` 可以作为可选体验：

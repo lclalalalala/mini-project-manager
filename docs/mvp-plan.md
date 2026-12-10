@@ -5,10 +5,14 @@
 做出一个可双击运行的 HTML 应用，配套同目录 JSON 数据文件，完成：
 
 - 通过文件选择器/文件输入读取 `project-data.json`；
+- 打开 HTML 时默认尝试恢复上一次打开的 JSON；
 - 任务列表的新增、编辑、删除、层级展开与折叠；
+- 删除父任务时级联删除后代并清理依赖；
 - Kanban 的 `todo / doing / blocked / done` 跨列移动；
 - Gantt 的任务条、进度、里程碑和依赖；
 - canonical JSON 的解析、结构校验、图校验和迁移；
+- summary 日期与进度自动汇总；
+- `end` 包含当天，自然日工期 + 工作日展示；
 - Chromium 授权写回同一个 JSON、Firefox/Safari 下载副本；
 - 导出 CSV 和 Excel `.xlsx`；
 - 断网 `file://` 环境下的完整 smoke test。
@@ -22,14 +26,21 @@
 - [ ] `schemaVersion`、migration 框架；
 - [ ] Zod schema；
 - [ ] parent cycle、dependency cycle、missing ID、日期范围校验；
+- [ ] `end` 包含当天，`durationDays` 自然日换算；
+- [ ] 删除父任务级联删除后代并清理依赖；
+- [ ] 同一对任务允许多种依赖类型，拒绝相同 `taskId + type` 重复；
+- [ ] summary 日期/进度自动汇总；
 - [ ] revision 与外部修改冲突检测；
 - [ ] 加载失败时阻止保存并显示可读错误。
 
 ### 2.2 视图层
 
 - [ ] 任务列表：新增、编辑、删除、层级展开/折叠；
+- [ ] 任务详情显示自然日/工作日工期；
 - [ ] Kanban：按 status 分组、卡片渲染、跨列拖动、同列排序；
 - [ ] Gantt：任务条、进度、里程碑、dependency；
+- [ ] summary 条显示汇总范围和进度；
+- [ ] 搜索与基础筛选（状态/优先级/类型/标签/逾期）；
 - [ ] 三个视图都由同一个 `ProjectStore` 派生；
 - [ ] 视图操作统一走 Store 命令，不直接改组件内部数据。
 
@@ -37,6 +48,7 @@
 
 - [ ] Chromium：文件选择器读取 JSON，File System Access API 写回；
 - [ ] IndexedDB 保存文件 handle，支持重新连接/授权；
+- [ ] 打开 HTML 时自动尝试恢复上次 JSON；
 - [ ] Firefox/Safari：文件输入读取，下载新 JSON 副本；
 - [ ] 导出前校验，导出后可重新打开；
 - [ ] 保存失败不丢失当前内存状态。
@@ -60,9 +72,8 @@
 ## 3. 第二阶段
 
 - 依赖编辑器和拖线确认；
-- summary 日期与进度自动汇总；
 - undo / redo command stack；
-- 筛选、搜索、JSON/YAML import/export；
+- 高级筛选、搜索历史、JSON/YAML import/export；
 - YAML 注释保留（Document API，可选）；
 - 外部文件变化轮询/手动重载；
 - Agent 修改 diff preview；
@@ -93,7 +104,8 @@
 5. 接入 Gantt，显示任务条、里程碑和一条依赖；
 6. 在 Chromium 中用文件选择器读取并写回 JSON；
 7. 导出 CSV，确认中文、逗号、换行和依赖；
-8. 用 `file://` 打开，完成新增、拖动、保存、重新打开。
+8. 用 `file://` 打开，完成新增、拖动、级联删除、保存、重新打开；
+9. 检查 summary 汇总、end 包含当天和主任务工作日数。
 
 PoC-0 的目标不是做完整 UI，而是尽早暴露：
 
@@ -125,6 +137,9 @@ MVP 完成需要同时满足：
 - JSON 可被 Agent 单独修改；
 - 三个视图数据一致；
 - 非法 parent/dependency 图会被拒绝；
+- 删除父任务会级联删除后代并清理依赖；
+- summary 日期/进度自动汇总；
+- `end` 包含当天，自然日工期与工作日数正确；
 - 关闭再打开后数据完整；
 - Chromium 可写回同一个 JSON；
 - 保存/下载后的 JSON 可再次打开；
@@ -147,22 +162,20 @@ MVP 完成需要同时满足：
 | 三视图状态不同步 | 高 | 唯一 Store + adapter + 集成测试 |
 | 保存时数据损坏 | 高 | 先校验、完整写入、保留副本 |
 | Gantt 可访问性不足 | 中 | 单独实测，提供列表替代操作 |
-| summary 汇总规则不清 | 中 | 先确定派生规则并写测试 |
+| summary 加权规则未验证 | 中 | 先写测试，确认按工期加权符合预期 |
 | CSV 公式注入 | 中 | 导出时转义公式样单元格 |
 | XLSX 库体积/许可证 | 中 | CSV 优先；核验 SheetJS/ExcelJS |
 
 ## 8. 编码前必须确认
 
-1. `end` 是否包含当天；
-2. `durationDays` 是自然日还是工作日；
-3. `summary` 的日期/进度是否存储；
-4. `lagDays` 的日历规则；
-5. 同一对任务是否允许多条依赖；
-6. revision 是否足够，还是需要 hash/lastModified；
-7. DHTMLX CE 的许可证是否可用于目标分发方式；
-8. 目标浏览器矩阵与最低版本；
-9. HTML 体积预算和最大任务量；
-10. Excel 导出使用 SheetJS 还是 ExcelJS。
+1. `lagDays` 按自然日还是工作日；
+2. 工作日是否只排除周末，还是要支持法定节假日；
+3. summary 进度加权时，无工期子任务按 1 天计是否符合预期；
+4. revision 是否足够，还是需要 hash/lastModified；
+5. DHTMLX CE 的许可证是否可用于目标分发方式；
+6. 目标浏览器矩阵与最低版本；
+7. HTML 体积预算和最大任务量；
+8. Excel 导出使用 SheetJS 还是 ExcelJS。
 
 ## 9. 最终判断
 

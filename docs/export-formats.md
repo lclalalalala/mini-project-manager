@@ -131,6 +131,7 @@ taskId, dependsOnTaskId, type, lagDays
 ## 5. 明确不承诺
 
 - 不承诺 CSV round-trip；
+- 不提供 CSV 导入；
 - 不承诺 Excel 能保留 `extensions` 和未知字段；
 - 不把 CSV/XLSX 当作 canonical；
 - 不自动同步回 JSON；

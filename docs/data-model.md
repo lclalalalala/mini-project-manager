@@ -74,6 +74,8 @@ interface ProjectDocument {
 | `dependsOn` | 当前任务依赖的前置任务 |
 | `extensions` | 未知或实验性字段的隔离区 |
 
+`workingDays` 是 UI 派生值，默认排除周六/周日，不写入 canonical JSON。
+
 ## 3. JSON 示例
 
 ```json
@@ -109,8 +111,8 @@ interface ProjectDocument {
       "order": 2,
       "status": "doing",
       "progress": 60,
-      "start": "2026-12-03",
-      "end": "2026-12-06",
+  "start": "2026-12-03",
+  "end": "2026-12-05",
       "dependsOn": [
         { "taskId": "t-req", "type": "FS" }
       ]
@@ -186,13 +188,16 @@ JSON 不支持注释。需要解释时：
 ### 4.2 日期与工期
 
 - 日期统一为 `YYYY-MM-DD` 字符串；
+- `end` **包含当天**；
+- `durationDays` 是自然日；有 `start` + `end` 时 `durationDays = end - start + 1`；只有 `start` + `durationDays` 时 `end = start + durationDays - 1`；
 - 普通任务必须满足以下之一：
   - `start` + `end`；
   - `start` + `durationDays`；
 - `milestone` 必须有 `start`，规范化后 `end = start`；
-- `summary` 的日期和进度应尽量由 children 派生；若为了渲染性能而存储，必须视为派生缓存，并在加载时校验或重算；
+- `summary` 的日期和进度必须由 children 自动派生；若为了渲染性能而存储，必须视为派生缓存，并在加载、保存时重算；
 - `end` 不能早于 `start`；
-- `durationDays` 不能为负数。
+- `durationDays` 不能小于 1；
+- 工作日数是派生展示值，默认排除周六/周日，不写入 canonical JSON。
 
 ### 4.3 层级关系
 
@@ -200,13 +205,16 @@ JSON 不支持注释。需要解释时：
 - 不能指向自身；
 - 不能形成循环；
 - 任务不能成为自己的祖先；
-- 删除父任务时，必须明确选择：级联删除、提升子任务或阻止删除。
+- 删除父任务时，级联删除所有后代任务；
+- 同时清理所有指向被删除任务的依赖，避免 dangling reference；
+- 删除确认框应显示受影响的任务数量。
 
 ### 4.4 依赖关系
 
 - `dependsOn[].taskId` 必须指向已存在的任务；
 - 不能依赖自身；
-- MVP 中同一任务对同一前置任务只允许一条依赖；如未来需要多类型并存，再扩展规范化规则；
+- 同一对任务允许多种依赖类型（例如同时存在 FS 和 SS）；
+- 完全相同的 `taskId + type` 不允许重复；
 - 不能形成依赖环；
 - `lagDays` 使用有限数字；
 - 依赖类型只能是 `FS`、`SS`、`FF`、`SF`。
@@ -219,6 +227,16 @@ JSON 不支持注释。需要解释时：
 - Gantt 渲染后的 DOM 状态、展开状态或临时样式。
 
 这些数据可以存在于内存和 adapter 中，但不能进入 canonical JSON。
+
+### 4.6 summary 自动汇总规则
+
+- `summary.start` = 所有子任务 `start` 的最小值；
+- `summary.end` = 所有子任务 `end` 的最大值；
+- `summary.progress` = 按子任务工期加权的进度平均值；
+- 权重优先使用 `durationDays`；没有工期时使用 `end - start + 1`；都没有时按 1 天计；
+- 嵌套 summary 使用其已汇总的日期范围和进度作为权重；
+- 没有子任务或没有有效日期时，日期字段可以为 `null`，进度为 0；
+- summary 的 `start` / `end` / `progress` 不提供手工编辑，UI 显示为派生值。
 
 ## 5. JSON 解析与序列化
 
@@ -353,16 +371,14 @@ YAML 的优势是注释和多行文本，但缩进、隐式类型和注释保留
 
 ## 11. 待确认的建模决策
 
-1. `end` 是否包含当天；
-2. `durationDays` 是自然日还是工作日；
-3. `summary` 的日期和进度是存储值还是纯派生值；
-4. `lagDays` 按自然日还是工作日计算；
-5. 同一对任务之间是否允许多条不同类型的依赖；
-6. `order` 是否要求同一父级下绝对唯一，重排时如何重编号；
-7. `timezone` 只用于显示，还是参与日期计算；
-8. revision 是否足够，还是需要 hash/lastModified 一起参与冲突检测；
-9. 文件体积上限与附件策略；
-10. Excel 导出是否使用 SheetJS 或 ExcelJS，以及体积/许可证取舍。
+1. `lagDays` 按自然日还是工作日计算；
+2. 工作日是否只排除周末，还是要支持法定节假日；
+3. summary 进度加权时，没有工期的子任务按 1 天计是否符合预期；
+4. `order` 是否要求同一父级下绝对唯一，重排时如何重编号；
+5. `timezone` 只用于显示，还是参与日期计算；
+6. revision 是否足够，还是需要 hash/lastModified 一起参与冲突检测；
+7. 文件体积上限与附件策略；
+8. Excel 导出使用 SheetJS 还是 ExcelJS，以及体积/许可证取舍。
 
-建议在 MVP 编码前先确定 1—4，并写入测试用例。
+建议在 MVP 编码前先确定 1—3，并写入测试用例。
 
