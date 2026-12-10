@@ -111,6 +111,7 @@ Tabulator 能提供嵌套数据树、展开收起、筛选排序和行内编辑�
 - 使用 `DhtmlxAdapter` 在 canonical task 与组件数据之间转换；
 - 组件事件必须转换为 `ProjectStore` 命令，而不是直接改组件内部对象；
 - **许可证已核验**：DHTMLX Gantt 10.x Community Edition 使用 MIT 许可证；构建产物附带 `THIRD_PARTY_NOTICES.md` 与 `licenses/` 目录。
+- CE 不包含 timeline markers / today line；今天竖线由 `gantt.posFromDate()` 计算位置后以自定义 overlay 绘制。
 
 ### 4.2 SVAR
 
