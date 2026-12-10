@@ -1845,6 +1845,39 @@ output {
   background: color-mix(in srgb, var(--surface-3) 64%, transparent) !important;
 }
 
+.gantt_task_cell.mpm-today-cell {
+  background: color-mix(in srgb, var(--danger) 7%, transparent) !important;
+}
+
+.gantt_scale_cell.mpm-today-scale {
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface-2)) !important;
+  color: var(--danger) !important;
+  font-weight: 800;
+}
+
+.mpm-today-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 2px;
+  background: var(--danger);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.mpm-today-line::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
 .gantt_grid_scale,
 .gantt_task_scale {
   background: var(--surface-2);

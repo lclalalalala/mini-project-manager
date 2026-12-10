@@ -25,6 +25,8 @@ let taskDragStartHandler: string | number | null = null;
 let taskDragHandler: string | number | null = null;
 let taskDragMoveHandler: string | number | null = null;
 let taskDragCancelHandler: string | number | null = null;
+let todayLineRenderHandler: string | number | null = null;
+let todayLineScrollHandler: string | number | null = null;
 let lastDragAt = 0;
 let pointerDown: { x: number; y: number } | null = null;
 let dragTooltip: HTMLElement | null = null;
@@ -132,6 +134,7 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
     gantt.parse(toGanttData(options.document, rows) as never);
     gantt.render();
     restoreScrollState(scroll);
+    positionTodayLine();
   } catch (error) {
     console.error("Gantt render failed", error);
     root.innerHTML = `
@@ -181,9 +184,13 @@ function initializeGantt(target: HTMLElement): void {
   gantt.templates.task_text = (_start: Date, _end: Date, task: { text?: string }) =>
     escapeHtml(task.text ?? "");
   gantt.templates.timeline_cell_class = (_task: unknown, date: Date) =>
-    date.getDay() === 0 || date.getDay() === 6 ? "mpm-weekend" : "";
+    toISODate(date) === todayISO()
+      ? "mpm-today-cell"
+      : date.getDay() === 0 || date.getDay() === 6 ? "mpm-weekend" : "";
   gantt.templates.scale_cell_class = (date: Date) =>
-    date.getDay() === 0 || date.getDay() === 6 ? "mpm-weekend" : "";
+    toISODate(date) === todayISO()
+      ? "mpm-today-scale"
+      : date.getDay() === 0 || date.getDay() === 6 ? "mpm-weekend" : "";
   gantt.templates.grid_date_format = (date: Date) =>
     new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric" }).format(date);
   gantt.templates.task_class = (_start: Date, _end: Date, task) =>
@@ -224,6 +231,14 @@ function initializeGantt(target: HTMLElement): void {
   taskDragCancelHandler = gantt.attachEvent("onTaskDragCancel", () => {
     hideGanttDragTooltip();
   });
+  detachGanttEvent(todayLineRenderHandler);
+  todayLineRenderHandler = gantt.attachEvent("onGanttRender", () => {
+    positionTodayLine();
+  });
+  detachGanttEvent(todayLineScrollHandler);
+  todayLineScrollHandler = gantt.attachEvent("onGanttScroll", () => {
+    positionTodayLine();
+  });
   target.addEventListener("mousedown", (event) => {
     if (event.button === 0) pointerDown = { x: event.clientX, y: event.clientY };
   }, true);
@@ -233,8 +248,9 @@ function initializeGantt(target: HTMLElement): void {
     }
     pointerDown = null;
   }, true);
-  gantt.init(target);
   host = target;
+  gantt.init(target);
+  positionTodayLine();
 }
 
 function detachGanttEvent(handler: string | number | null): void {
@@ -453,6 +469,31 @@ function ensureDragTooltip(): HTMLElement {
 
 function hideGanttDragTooltip(): void {
   if (dragTooltip) dragTooltip.hidden = true;
+}
+
+function positionTodayLine(): void {
+  const dataArea = host?.querySelector<HTMLElement>(".gantt_data_area");
+  if (!dataArea) return;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const start = gantt.config.start_date as Date | null | undefined;
+  const end = gantt.config.end_date as Date | null | undefined;
+  const existing = dataArea.querySelector<HTMLElement>(".mpm-today-line");
+
+  if ((start && today < start) || (end && today >= end)) {
+    existing?.remove();
+    return;
+  }
+
+  let line = existing;
+  if (!line) {
+    line = document.createElement("div");
+    line.className = "mpm-today-line";
+    line.setAttribute("aria-hidden", "true");
+    dataArea.append(line);
+  }
+  line.style.left = `${gantt.posFromDate(today)}px`;
 }
 
 function readScrollState(): { x: number; y: number } | null {
