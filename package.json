@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/rename-build.mjs",
     "preview": "vite preview",
-    "test:smoke": "node scripts/smoke.mjs"
+    "test:smoke": "node scripts/smoke.mjs",
+    "skill:publish": "node scripts/publish-skill.mjs",
+    "skill:test": "bash scripts/test-skill-e2e.sh"
   },
   "dependencies": {
     "dhtmlx-gantt": "^10.1.1",

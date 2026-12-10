@@ -60,6 +60,14 @@ npm run dev
 npm run test:smoke
 ```
 
+Mini Project Manager Agent skill：
+
+```bash
+npm run build
+npm run skill:publish   # dist/mini-pm/ + dist/mini-pm.zip
+npm run skill:test      # Pi + hy4 flash 隔离端到端测试
+```
+
 浏览器不会自动读取同目录文件。首次需要选择一次数据文件；之后打开 HTML 会默认尝试恢复上次的 JSON，Chromium 有权限时直接加载，否则点击一次重新授权（也可在提示中选择“每次访问都允许”）。若要求完全零点击，需要本地 helper（见 [离线保存与导出](./docs/offline-save.md)）。
 
 ## 项目结构

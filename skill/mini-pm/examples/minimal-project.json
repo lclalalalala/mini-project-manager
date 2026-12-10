@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0.0",
+  "revision": 1,
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "project": {
+    "id": "proj-example",
+    "title": "Example Project",
+    "timezone": "Asia/Shanghai"
+  },
+  "tasks": []
+}
