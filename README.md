@@ -17,7 +17,7 @@
 - 同目录 JSON 数据文件，便于人类和 Agent 编辑
 - 人类与 Agent 都可安全修改结构化数据
 - Chromium 授权写回 JSON，其他浏览器下载新副本
-- 导出 CSV 与 Excel `.xlsx`
+- 导出 CSV 与 Excel `.xlsx`，其中 Excel 含彩色甘特图工作表
 
 ## 技术方向
 
@@ -30,7 +30,7 @@
 - 构建：TypeScript + Vite + vite-plugin-singlefile
 - JSON 解析：浏览器原生 `JSON.parse`
 - 唯一数据源：同目录 `project-data.json`
-- 导出：CSV + Excel `.xlsx`（SheetJS Community Edition，Apache-2.0）
+- 导出：CSV + Excel `.xlsx`（xlsx-js-style，SheetJS CE + cell styles，Apache-2.0）
 
 详细论证见 [研究文档](./docs/README.md)。
 功能范围见 [功能需求清单](./docs/requirements.md)。

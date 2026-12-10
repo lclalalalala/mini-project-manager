@@ -74,14 +74,24 @@ CSV 被 Excel 打开时，以 `=`, `+`, `-`, `@`, Tab, CR 开头的单元格可�
 
 ### 3.1 工作簿结构
 
-建议 `.xlsx` 包含四个 sheet：
+`.xlsx` 包含五个 sheet，首个 sheet 为甘特视图：
 
 | Sheet | 内容 |
 | --- | --- |
+| `Gantt` | 任务信息 + 按自然日展开的日期轴；合并单元格和填充色表示任务条、汇总条、里程碑 |
 | `Project` | schemaVersion、revision、updatedAt、project.id、title、timezone |
 | `Tasks` | 任务主表，不重复存储依赖 |
 | `Dependencies` | taskId、dependsOnTaskId、type、lagDays、lagUnit |
 | `Field Guide` | 字段说明、导出时间、导出工具版本 |
+
+`Gantt` sheet 使用以下视觉规则：
+
+- 每个日期占一列，首行按月份分组，第二行显示日与星期；
+- 普通任务条从 `start` 合并到 `end`，`end` 包含当天；
+- 填充色按状态区分：待办灰、进行中蓝、受阻红、已完成绿；
+- 汇总任务使用独立深灰；里程碑使用独立琥珀色并显示 `◆`；
+- 周末单元格浅灰、今天列浅红；
+- 完整字段仍保留在 `Tasks` sheet，甘特 sheet 只承担可视化职责。
 
 `Tasks` 列：
 
@@ -113,10 +123,10 @@ taskId, dependsOnTaskId, type, lagDays, lagUnit
 
 | 库 | 说明 |
 | --- | --- |
-| SheetJS `xlsx` 0.18.5 | 已采用；Apache-2.0，体积可接受，兼容 Excel/LibreOffice |
-| ExcelJS | API 更偏工作簿样式；体积也需评估 |
+| xlsx-js-style `1.2.0` | 已采用；SheetJS CE + cell styles，Apache-2.0，支持合并单元格与填充色 |
+| ExcelJS | 工作簿模型更完整，但包体明显更大 |
 
-引入 `.xlsx` 库会增加单 HTML 体积。CSV 导出不需要额外库；如果体积敏感，可以只做 CSV，Excel 作为后续增强。
+引入 `.xlsx` 库会增加单 HTML 体积。SheetJS Community Edition 本身会写入合并单元格但会丢弃填充色，因此彩色甘特图需要 `xlsx-js-style`。CSV 导出仍不需要额外库。
 
 ## 4. 导出流程
 

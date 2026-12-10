@@ -1108,7 +1108,7 @@ async function showLicenses(): Promise<void> {
       "运行时依赖：",
       "• DHTMLX Gantt Community Edition 10.1.1 — MIT — Copyright (c) 2026 XB Software",
       "• SortableJS 1.15.7 — MIT",
-      "• SheetJS Community Edition 0.18.5 — Apache-2.0",
+      "• xlsx-js-style 1.2.0（SheetJS Community Edition + cell styles）— Apache-2.0",
       "• Zod 4.6.7 — MIT",
       "",
       "构建依赖：Vite、vite-plugin-singlefile — MIT",

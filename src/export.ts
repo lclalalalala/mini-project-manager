@@ -1,6 +1,8 @@
-import * as XLSX from "xlsx";
+import XLSX from "xlsx-js-style";
+import type { WorkBook } from "xlsx-js-style";
 import type { ProjectDocument, ProjectTask } from "./types";
 import { effectiveDuration } from "./model/summary";
+import { buildGanttSheet } from "./export-gantt";
 
 const CSV_HEADERS = [
   "id",
@@ -64,7 +66,7 @@ export function buildCsv(document: ProjectDocument): string {
   return `\uFEFF${body}\r\n`;
 }
 
-export function buildWorkbook(document: ProjectDocument): XLSX.WorkBook {
+export function buildWorkbook(document: ProjectDocument): WorkBook {
   const workbook = XLSX.utils.book_new();
   const tasks = document.tasks.map((task) => ({
     id: task.id,
@@ -134,12 +136,14 @@ export function buildWorkbook(document: ProjectDocument): XLSX.WorkBook {
     ["progress", "0—100"],
     ["start / end", "YYYY-MM-DD；end 包含当天"],
     ["durationDays", "自然日"],
+    ["Gantt", "每日一列；合并单元格和填充颜色表示任务条；今天列浅红、周末浅灰"],
     ["assignee", "负责人姓名，自由文本"],
     ["dependsOn", "JSON 中是数组；CSV 中为 taskId:type[:lagDays[:lagUnit]]"],
     ["lagUnit", "calendar（自然日）/ working（工作日）"],
     ["revision", "每次保存递增"]
   ]);
 
+  XLSX.utils.book_append_sheet(workbook, buildGanttSheet(document), "Gantt");
   XLSX.utils.book_append_sheet(workbook, projectSheet, "Project");
   XLSX.utils.book_append_sheet(workbook, tasksSheet, "Tasks");
   XLSX.utils.book_append_sheet(workbook, dependenciesSheet, "Dependencies");

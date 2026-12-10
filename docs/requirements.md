@@ -27,7 +27,7 @@
 6. summary 的日期和进度自动汇总：开始取子任务最早 start，结束取最晚 end，进度按子任务工期加权。
 7. 同一对任务允许多种依赖类型；完全相同的 `taskId + type` 不允许重复。
 8. `lagDays` 同时支持自然日和工作日，默认自然日。
-9. Excel 导出库确定为 SheetJS Community Edition（Apache-2.0）；CSV 和 `.xlsx` 均已实现。
+9. Excel 导出库确定为 xlsx-js-style（SheetJS Community Edition + cell styles，Apache-2.0）；CSV 和 `.xlsx` 均已实现。
 10. CSV 只导出，不支持导入。
 
 ## 3. 文件与项目
@@ -182,7 +182,7 @@
 | ID | 需求 | 优先级 | 验收点 |
 | --- | --- | --- | --- |
 | FR-IO-01 | 导出 CSV | P0 | 任务、依赖编码、元数据、UTF-8 BOM |
-| FR-IO-02 | 导出 Excel `.xlsx` | P0 | Project/Tasks/Dependencies/Field Guide |
+| FR-IO-02 | 导出 Excel `.xlsx` | P0 | Gantt/Project/Tasks/Dependencies/Field Guide；甘特条用合并单元格与状态色表达 |
 | FR-IO-03 | 导出前校验 | P0 | 无效文档不允许导出或明确提示 |
 | FR-IO-04 | 导出位置 | P0 | Chromium 选择器；其他浏览器下载 |
 | FR-IO-05 | CSV 公式注入防护 | P0 | 以 `= + - @` 开头的文本被转义 |
@@ -264,5 +264,5 @@
 1. summary 进度按工期加权时，没有有效工期的子任务按 1 天计（已实现）。
 2. 工作日只排除周六、周日；法定节假日不在 MVP 内（已实现）。
 3. 依赖 lag 的自然日/工作日使用与工期展示相同的周末规则；自动排期不在 MVP 内（已实现数据模型与导出）。
-4. Excel 导出库已确定为 SheetJS 0.18.5（Apache-2.0）。
+4. Excel 导出库已确定为 xlsx-js-style 1.2.0（Apache-2.0），以支持合并单元格外的填充色。
 

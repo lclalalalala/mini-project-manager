@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import XLSX from "xlsx-js-style";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -167,6 +168,44 @@ try {
   await xlsxDownload.saveAs(xlsxPath);
   const xlsx = await readFile(xlsxPath);
   if (xlsx.length < 1000) throw new Error("XLSX export is unexpectedly small");
+  const workbook = XLSX.read(xlsx, { type: "buffer", cellStyles: true });
+  if (workbook.SheetNames[0] !== "Gantt") throw new Error("Gantt sheet is not first");
+  for (const sheetName of ["Gantt", "Project", "Tasks", "Dependencies", "Field Guide"]) {
+    if (!workbook.SheetNames.includes(sheetName)) throw new Error(`XLSX sheet missing: ${sheetName}`);
+  }
+  const ganttSheet = workbook.Sheets.Gantt;
+  const merges = ganttSheet?.["!merges"] ?? [];
+  if (merges.length < 10) throw new Error("Gantt sheet does not contain task bar merges");
+  const findTaskRow = (title) => {
+    const entry = Object.entries(ganttSheet ?? {}).find(([address, cell]) => {
+      if (!/^A\d+$/.test(address) || Number(address.slice(1)) < 6) return false;
+      return String(cell?.v ?? "").includes(title);
+    });
+    return entry ? Number(entry[0].slice(1)) - 1 : -1;
+  };
+  const fillAt = (rowIndex, columnIndex) => {
+    const cell = ganttSheet?.[XLSX.utils.encode_cell({ r: rowIndex, c: columnIndex })];
+    return String(cell?.s?.fgColor?.rgb ?? "").replace(/^FF/i, "").toUpperCase();
+  };
+  const findBar = (title) => {
+    const rowIndex = findTaskRow(title);
+    const merge = merges.find((item) => item.s.r === rowIndex && item.e.c > item.s.c);
+    if (rowIndex < 0 || !merge) throw new Error(`Gantt task bar missing: ${title}`);
+    return { rowIndex, merge, fill: fillAt(merge.s.r, merge.s.c) };
+  };
+  if (findBar("官网改版").fill !== "475569") throw new Error("summary bar color missing");
+  if (findBar("需求与范围").fill !== "15803D") throw new Error("done task bar color missing");
+  if (findBar("视觉稿与组件规范").fill !== "2563EB") throw new Error("doing task bar color missing");
+  if (findBar("内容迁移与校对").fill !== "DC2626") throw new Error("blocked task bar color missing");
+  const milestoneRow = findTaskRow("上线检查");
+  const milestoneCell = Object.entries(ganttSheet ?? {}).find(([address, cell]) => (
+    /^[A-Z]+\d+$/.test(address)
+    && Number(address.match(/\d+$/)?.[0]) === milestoneRow + 1
+    && cell?.v === "◆"
+  ));
+  if (!milestoneCell) throw new Error("Gantt milestone cell missing");
+  const milestoneColumn = XLSX.utils.decode_cell(milestoneCell[0]).c;
+  if (fillAt(milestoneRow, milestoneColumn) !== "B45309") throw new Error("milestone color missing");
 
   const fileContext = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -216,6 +255,7 @@ try {
     ganttLinks: links,
     csvBytes: Buffer.byteLength(csv),
     xlsxBytes: xlsx.length,
+    ganttMerges: merges.length,
     requests: requests.length,
     externalRequests: external.length
   }, null, 2));

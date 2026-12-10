@@ -20,7 +20,7 @@ await mkdir(licenseDir, { recursive: true });
 for (const [sourceName, targetName] of [
   ["dhtmlx-gantt/LICENSE.md", "dhtmlx-gantt-LICENSE.md"],
   ["sortablejs/LICENSE", "sortablejs-LICENSE.md"],
-  ["xlsx/LICENSE", "sheetjs-LICENSE.md"],
+  ["xlsx-js-style/LICENSE", "xlsx-js-style-LICENSE.md"],
   ["zod/LICENSE", "zod-LICENSE.md"]
 ]) {
   await copyFile(join(process.cwd(), "node_modules", sourceName), join(licenseDir, targetName));

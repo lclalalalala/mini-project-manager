@@ -36,7 +36,7 @@
 | 校验 | Zod / Zod Mini | JSON 解析后的对象结构校验与清晰的错误信息 |
 | 构建 | TypeScript + Vite + vite-plugin-singlefile | 类型约束、开发体验、单 HTML 应用输出 |
 | 数据 | 同目录 `project-data.json` | 唯一 canonical 项目数据 |
-| 导出 | 原生 CSV + SheetJS 0.18.5（Apache-2.0） | CSV / Excel 快照导出 |
+| 导出 | 原生 CSV + xlsx-js-style 1.2.0（Apache-2.0） | CSV / Excel 快照导出；Excel 含彩色甘特图 |
 
 ### 2.1 需求判定
 
@@ -293,7 +293,7 @@ export default defineConfig({
 | 大图片/附件 | HTML 体积失控 | 只存文本备注或外部路径 |
 | 多页面/History Router | 依赖 Server 或额外 HTML | 单页面 tab/hash |
 | 严格 CSP | 阻断 inline JS/CSS | 单独评估；必要时 hash |
-| XLSX 库 | 打包体积明显增加 | CSV 优先；核验 SheetJS/ExcelJS 体积与许可证 |
+| XLSX 库 | 打包体积明显增加 | 采用 xlsx-js-style（SheetJS CE + styles）；比 ExcelJS 轻，且能写入填充色 |
 
 ### 7.3 构建后检查
 

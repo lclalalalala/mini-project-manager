@@ -4,7 +4,7 @@
 
 - `dhtmlx-gantt@10.1.1`：MIT；
 - `sortablejs@1.15.7`：MIT；
-- `xlsx@0.18.5`（SheetJS CE）：Apache-2.0；
+- `xlsx-js-style@1.2.0`（SheetJS CE + cell styles）：Apache-2.0；
 - `zod@4.6.7`：MIT。
 
 | 主题 | 官方来源 |
@@ -22,7 +22,7 @@
 | IndexedDB | [MDN](https://developer.mozilla.org/docs/Web/API/IndexedDB_API) |
 | CSV 规范 | [RFC 4180](https://www.rfc-editor.org/rfc/rfc4180) |
 | CSV 公式注入 | [OWASP](https://owasp.org/www-community/attacks/CSV_Injection) |
-| SheetJS | [官网](https://sheetjs.com/) · [GitHub](https://github.com/SheetJS/sheetjs) |
+| xlsx-js-style | [GitHub](https://github.com/gitbrent/xlsx-js-style) |
 | ExcelJS | [GitHub](https://github.com/exceljs/exceljs) |
 | YAML 1.2 规范（可选导入/导出） | [yaml.org](https://yaml.org/spec/1.2.2/) |
 | `yaml` 解析库（可选） | [文档](https://eemeli.org/yaml/) · [GitHub](https://github.com/eemeli/yaml) |
@@ -35,7 +35,7 @@
 - vite-plugin-singlefile 的当前配置项与输出行为；
 - File System Access API 在各目标 Chromium 版本中的权限与会话保持行为；
 - `file://` 下文件选择器、文件 handle 恢复与写回的实际交互；
-- ~~SheetJS / ExcelJS 的许可证、体积、XLSX 兼容性和导出样式能力~~：已采用 SheetJS 0.18.5（Apache-2.0）；
+- ~~SheetJS / ExcelJS 的许可证、体积、XLSX 兼容性和导出样式能力~~：已采用 xlsx-js-style 1.2.0（Apache-2.0），保留 SheetJS API 并支持单元格填充色；
 - CSV 在 Excel/LibreOffice 不同区域设置下的分隔符、BOM 和公式注入行为；
 - YAML 仅作为可选导入/导出时的注释保留、类型推断和 alias 限制；
 - DHTMLX、SVAR、Frappe 对层级、四类依赖、里程碑和进度编辑的实际支持范围；

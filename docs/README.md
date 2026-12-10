@@ -1,6 +1,6 @@
 # Mini Project Manager 研究文档
 
-> 状态：MVP 已实现。数据 canonical 为同目录 JSON；Gantt 复用 DHTMLX Gantt Community Edition 10.1.1（MIT），导出使用 SheetJS（Apache-2.0）。
+> 状态：MVP 已实现。数据 canonical 为同目录 JSON；Gantt 复用 DHTMLX Gantt Community Edition 10.1.1（MIT），导出使用 xlsx-js-style（Apache-2.0）。
 
 ## 研究问题
 
@@ -24,7 +24,7 @@
 | 开发与构建 | TypeScript + Vite + vite-plugin-singlefile |
 | 唯一持久化数据 | 同目录 `project-data.json` |
 | JSON 解析 | 浏览器原生 `JSON.parse` |
-| 导出 | CSV + Excel `.xlsx`（SheetJS，Apache-2.0） |
+| 导出 | CSV + Excel `.xlsx`（xlsx-js-style，Apache-2.0；含彩色 Gantt sheet） |
 
 推荐理由：
 

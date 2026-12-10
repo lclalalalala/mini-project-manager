@@ -166,7 +166,7 @@ MVP 完成需要同时满足：
 | Gantt 可访问性不足 | 中 | 单独实测，提供列表替代操作 |
 | summary 加权规则未验证 | 中 | 先写测试，确认按工期加权符合预期 |
 | CSV 公式注入 | 中 | 导出时转义公式样单元格 |
-| XLSX 库体积/许可证 | 已缓解 | 采用 SheetJS 0.18.5（Apache-2.0）；单 HTML 约 1.8 MB |
+| XLSX 库体积/许可证 | 已缓解 | 采用 xlsx-js-style 1.2.0（Apache-2.0）；单 HTML 约 2.4 MB |
 
 ## 8. 编码前必须确认
 
@@ -177,7 +177,7 @@ MVP 完成需要同时满足：
 5. ~~DHTMLX CE 的许可证是否可用于目标分发方式~~：10.x CE 已确认 MIT；
 6. 目标浏览器矩阵与最低版本；
 7. HTML 体积预算和最大任务量；
-8. ~~Excel 导出使用 SheetJS 还是 ExcelJS~~：已采用 SheetJS 0.18.5。
+8. ~~Excel 导出使用 SheetJS 还是 ExcelJS~~：已采用 xlsx-js-style 1.2.0，以支持彩色甘特图。
 
 ## 9. 最终判断
 

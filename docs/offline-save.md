@@ -304,7 +304,7 @@ const task = project.tasks.find((item) => item.id === taskId);
 CSV 和 Excel 是导出视图，不是 canonical 数据源：
 
 - CSV：扁平 `tasks.csv`，依赖用编码列；
-- Excel：`.xlsx`，包含 `Project`、`Tasks`、`Dependencies`、`Field Guide`；
+- Excel：`.xlsx`，包含 `Gantt`、`Project`、`Tasks`、`Dependencies`、`Field Guide`；
 - 导出前校验；
 - Chromium 用 `showSaveFilePicker()`，其他浏览器下载；
 - 不承诺 CSV round-trip，不自动同步回 JSON。
@@ -363,7 +363,7 @@ TiddlyWiki / Projectify 证明了“应用与内容放在同一个 HTML”可行
 | 写入中断 | 数据损坏 | 先校验、完整写入、保留副本 |
 | JSON 体积/附件 | 单文件数据过大 | MVP 只存文本或外部路径 |
 | 渲染字段 XSS | 数据注入页面 | 转义 HTML，不直接拼 `innerHTML` |
-| Excel 导出库体积 | HTML 变大 | CSV 优先；XLSX 按需评估 SheetJS/ExcelJS |
+| Excel 导出库体积 | HTML 变大 | 采用 xlsx-js-style；CSV 保持零额外依赖，XLSX 承担彩色甘特图 |
 | CSV 公式注入 | Excel 打开时执行公式 | 导出时转义公式样单元格 |
 
 ## 16. 若静默读写是硬需求：本地辅助进程
