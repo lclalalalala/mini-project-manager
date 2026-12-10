@@ -58,6 +58,7 @@
 | [数据模型与校验](./data-model.md) | canonical JSON、TypeScript 接口、图校验、加载顺序、Agent 编辑协议 |
 | [离线保存与导出](./offline-save.md) | 同目录权限、File System Access API、JSON 读写、下载回退、冲突检测 |
 | [CSV / Excel 导出](./export-formats.md) | CSV 列定义、XLSX 工作簿、公式注入、验收清单 |
+| [配色系统](./theme-system.md) | 三套配色、语义 token、类型/状态分工、新增方案步骤 |
 | [MVP 蓝图](./mvp-plan.md) | 第一阶段范围、第二阶段范围、非目标、实施顺序、验收标准、风险 |
 | [参考资料](./references.md) | 预研涉及的官方文档与核验提醒 |
 
