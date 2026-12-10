@@ -19,9 +19,9 @@ result is valid. The HTML panel is for humans; it is not an agent API.
 For every project change:
 
 1. Locate `project-data.json`.
-2. Read the current document before editing.
-3. Make the smallest JSON change that satisfies the request.
-4. Run the bundled validator.
+2. Read the current document once before editing.
+3. Batch all related JSON changes into as few writes as practical.
+4. Run the bundled validator once per logical batch.
 5. Fix every error and rerun until exit code is `0`.
 6. Report what changed and whether warnings remain.
 
@@ -98,7 +98,8 @@ workspace.
 - Set `updatedAt` to the current ISO timestamp.
 - Keep unknown fields unless the user asks to remove them.
 - Use `extensions` for experimental document-level data.
-- Validate after every write.
+- Validate after each logical batch of edits, ideally once at the end of the
+  requested changes. Do not validate after every individual field.
 
 ### Required document shape
 
@@ -221,6 +222,7 @@ browser recomputes summaries when it opens the document.
 
 `validate-project.mjs` is a generated standalone Node build of the same
 validation pipeline used by the HTML panel. Do not edit the generated file.
+Do not read or grep the generated file; run it.
 
 ## Human preview
 

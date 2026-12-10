@@ -52,7 +52,7 @@ npm run validator:build   # regenerate only the standalone validator
 npm run test:validation   # compare CLI and browser validation logic
 ```
 
-Run the isolated Pi end-to-end test:
+Run the isolated Pi functional and performance E2E test:
 
 ```bash
 scripts/test-skill-e2e.sh

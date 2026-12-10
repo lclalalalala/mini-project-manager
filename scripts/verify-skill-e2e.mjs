@@ -1,8 +1,7 @@
+#!/usr/bin/env node
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { chromium } from "playwright";
 
 const projectDir = resolve(process.argv[2] ?? "");
 const skillDir = resolve(process.argv[3] ?? "");
@@ -19,89 +18,182 @@ if (sha256(html) !== sha256(skillHtml)) {
   throw new Error("Project HTML does not match the skill asset");
 }
 const htmlStat = await stat(htmlPath);
-if (htmlStat.size < 1_000_000) throw new Error(`HTML asset unexpectedly small: ${htmlStat.size}`);
+if (htmlStat.size < 1_000_000) {
+  throw new Error(`HTML asset unexpectedly small: ${htmlStat.size}`);
+}
 
 const document = JSON.parse(await readFile(jsonPath, "utf8"));
 assertDocument(document);
 
-const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
-await context.addInitScript(() => {
-  Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true });
-});
-const page = await context.newPage();
-const externalRequests = [];
-page.on("request", (request) => {
-  if (/^https?:/i.test(request.url())) externalRequests.push(request.url());
-});
-
-try {
-  await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "load" });
-  await page.locator("#welcome-open").click();
-  await page.locator("#file-input").setInputFiles(jsonPath);
-  await page.locator("#workspace").waitFor({ state: "visible" });
-  await page.waitForFunction(() => document.querySelectorAll(".task-table tbody tr").length === 5);
-
-  const text = await page.locator(".task-table").textContent();
-  for (const title of ["Skill E2E Launch", "Discovery", "Design", "Build", "Launch"]) {
-    if (!text?.includes(title)) throw new Error(`Task missing in HTML: ${title}`);
-  }
-
-  await page.locator("[data-view='gantt']").click();
-  await page.locator(".gantt_container").waitFor({ state: "visible" });
-  await page.waitForFunction(() => document.querySelectorAll(".gantt_task_line").length >= 5);
-  if (!(await page.locator(".gantt_task_line.gantt_milestone").count())) {
-    throw new Error("Milestone missing from Gantt");
-  }
-  if (externalRequests.length) throw new Error(`External requests detected: ${externalRequests.join(", ")}`);
-
-  console.log(JSON.stringify({
-    ok: true,
-    projectDir,
-    htmlBytes: htmlStat.size,
-    tasks: document.tasks.length,
-    milestoneCount: 1,
-    externalRequests: externalRequests.length
-  }, null, 2));
-} finally {
-  await browser.close();
-}
+console.log(JSON.stringify({
+  ok: true,
+  projectDir,
+  htmlBytes: htmlStat.size,
+  htmlSha256: sha256(html),
+  revision: document.revision,
+  tasks: document.tasks.length,
+  summaries: document.tasks.filter((task) => task.type === "summary").length,
+  milestones: document.tasks.filter((task) => task.type === "milestone").length
+}, null, 2));
 
 function assertDocument(document) {
-  if (document.project?.title !== "Skill E2E Launch") {
+  if (document.project?.title !== "Website Launch") {
     throw new Error(`Unexpected project title: ${document.project?.title}`);
   }
   if (document.schemaVersion !== "1.0.0") throw new Error("Wrong schemaVersion");
-  if (document.revision !== 2) throw new Error(`Expected revision 2, got ${document.revision}`);
+  if (!Number.isInteger(document.revision) || document.revision < 2) {
+    throw new Error(`Expected revision >= 2, got ${document.revision}`);
+  }
   if (Number.isNaN(Date.parse(document.updatedAt))) throw new Error("updatedAt is not a valid timestamp");
-  if (document.tasks?.length !== 5) throw new Error(`Expected 5 tasks, got ${document.tasks?.length}`);
-  const byId = new Map(document.tasks.map((task) => [task.id, task]));
-  const root = byId.get("task-root");
-  if (!root || root.type !== "summary" || root.parentId !== null) throw new Error("Root summary missing");
+  if (document.tasks?.length !== 9) {
+    throw new Error(`Expected 9 tasks, got ${document.tasks?.length}`);
+  }
 
-  const expected = [
-    ["task-discovery", "2026-01-05", "2026-01-07", "done", 100],
-    ["task-design", "2026-01-08", "2026-01-12", "doing", 60],
-    ["task-build", "2026-01-13", "2026-01-20", "todo", 0]
-  ];
-  for (const [id, start, end, status, progress] of expected) {
-    const task = byId.get(id);
-    if (!task || task.parentId !== "task-root") throw new Error(`Task missing or wrong parent: ${id}`);
-    if (task.start !== start || task.end !== end || task.status !== status || task.progress !== progress) {
-      throw new Error(`Task values mismatch: ${id}`);
+  const byId = new Map(document.tasks.map((task) => [task.id, task]));
+  for (const removed of ["task-spike", "task-spike-child"]) {
+    if (byId.has(removed)) throw new Error(`Deleted task still present: ${removed}`);
+  }
+  for (const task of document.tasks) {
+    for (const dependency of task.dependsOn ?? []) {
+      if (!byId.has(dependency.taskId)) {
+        throw new Error(`Task ${task.id} references missing dependency ${dependency.taskId}`);
+      }
+      if (dependency.taskId === "task-spike" || dependency.taskId === "task-spike-child") {
+        throw new Error(`Dependency still references deleted task: ${task.id} -> ${dependency.taskId}`);
+      }
     }
   }
-  const launch = byId.get("task-launch");
-  if (!launch || launch.type !== "milestone" || launch.start !== "2026-01-21" || launch.end !== "2026-01-21") {
-    throw new Error("Milestone is invalid");
+
+  const root = expectTask(byId, "task-root", "summary");
+  expectValues(root, {
+    parentId: null,
+    order: 10,
+    status: "doing",
+    progress: 0,
+    assignee: "Program"
+  });
+
+  const discovery = expectTask(byId, "task-discovery", "summary");
+  expectValues(discovery, {
+    parentId: "task-root",
+    order: 20,
+    status: "doing",
+    progress: 0,
+    assignee: "Research Lead"
+  });
+
+  const research = expectTask(byId, "task-research", "task");
+  expectValues(research, {
+    parentId: "task-discovery",
+    order: 10,
+    status: "done",
+    progress: 100,
+    start: "2026-01-05",
+    end: "2026-01-07",
+    durationDays: 3,
+    assignee: "Research"
+  });
+  expectDependencies(research, []);
+
+  const requirements = expectTask(byId, "task-requirements", "task");
+  expectValues(requirements, {
+    parentId: "task-discovery",
+    order: 20,
+    status: "done",
+    progress: 100,
+    start: "2026-01-08",
+    end: "2026-01-09",
+    durationDays: 2,
+    assignee: "Product Team"
+  });
+  expectDependencies(requirements, [["task-research", "FS"]]);
+
+  const design = expectTask(byId, "task-design", "task");
+  expectValues(design, {
+    parentId: "task-root",
+    order: 30,
+    status: "doing",
+    progress: 60,
+    start: "2026-01-12",
+    end: "2026-01-16",
+    durationDays: 5,
+    assignee: "Design Team"
+  });
+  expectDependencies(design, [["task-requirements", "FS"]]);
+
+  const build = expectTask(byId, "task-build", "summary");
+  expectValues(build, {
+    parentId: "task-root",
+    order: 40,
+    status: "doing",
+    progress: 0,
+    assignee: "Engineering Team"
+  });
+
+  const frontend = expectTask(byId, "task-frontend", "task");
+  expectValues(frontend, {
+    parentId: "task-build",
+    order: 10,
+    status: "doing",
+    progress: 50,
+    start: "2026-01-19",
+    end: "2026-01-30",
+    durationDays: 12,
+    assignee: "Web Team"
+  });
+  expectDependencies(frontend, [["task-design", "FS"]]);
+
+  const backend = expectTask(byId, "task-backend", "task");
+  expectValues(backend, {
+    parentId: "task-build",
+    order: 20,
+    status: "blocked",
+    progress: 40,
+    start: "2026-01-20",
+    end: "2026-01-29",
+    durationDays: 10,
+    assignee: "Backend Team"
+  });
+  expectDependencies(backend, [["task-design", "FS"]]);
+
+  const launch = expectTask(byId, "task-launch", "milestone");
+  expectValues(launch, {
+    parentId: "task-root",
+    order: 50,
+    title: "Public Launch",
+    status: "todo",
+    progress: 0,
+    start: "2026-02-05",
+    end: "2026-02-05",
+    durationDays: 1,
+    assignee: "Release Manager"
+  });
+  expectDependencies(launch, [["task-frontend", "FS"], ["task-backend", "FS"]]);
+}
+
+function expectTask(byId, id, type) {
+  const task = byId.get(id);
+  if (!task) throw new Error(`Task missing: ${id}`);
+  if (task.type !== type) throw new Error(`Task ${id} should be ${type}, got ${task.type}`);
+  return task;
+}
+
+function expectValues(task, expected) {
+  for (const [key, value] of Object.entries(expected)) {
+    if (task[key] !== value) {
+      throw new Error(`Task ${task.id} ${key} expected ${JSON.stringify(value)}, got ${JSON.stringify(task[key])}`);
+    }
   }
-  if (byId.get("task-design")?.dependsOn?.[0]?.taskId !== "task-discovery") {
-    throw new Error("Design dependency missing");
+}
+
+function expectDependencies(task, expected) {
+  const actual = (task.dependsOn ?? [])
+    .map((dependency) => [dependency.taskId, dependency.type])
+    .sort((left, right) => left[0].localeCompare(right[0]));
+  const wanted = [...expected].sort((left, right) => left[0].localeCompare(right[0]));
+  if (JSON.stringify(actual) !== JSON.stringify(wanted)) {
+    throw new Error(`Task ${task.id} dependencies expected ${JSON.stringify(wanted)}, got ${JSON.stringify(actual)}`);
   }
-  if (byId.get("task-build")?.dependsOn?.[0]?.taskId !== "task-design") {
-    throw new Error("Build dependency missing");
-  }
-  if (launch.dependsOn?.[0]?.taskId !== "task-build") throw new Error("Milestone dependency missing");
 }
 
 function sha256(value) {

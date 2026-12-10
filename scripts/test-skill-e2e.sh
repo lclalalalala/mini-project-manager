@@ -5,12 +5,17 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKILL_DIR="${1:-$ROOT/skill/mini-pm}"
 PI_BIN="${PI_BIN:-pi}"
 PI_MODEL="${PI_MODEL:-workbuddy/hy4flash-free}"
+PI_THINKING="${PI_THINKING:-high}"
 PI_TIMEOUT="${PI_TIMEOUT:-600}"
 
+if [[ "$SKILL_DIR" != /* ]]; then
+  SKILL_DIR="$ROOT/$SKILL_DIR"
+fi
 if [[ ! -f "$SKILL_DIR/SKILL.md" ]]; then
   echo "Missing skill: $SKILL_DIR" >&2
   exit 1
 fi
+SKILL_DIR="$(cd "$SKILL_DIR" && pwd)"
 if [[ ! -x "$PI_BIN" ]] && ! command -v "$PI_BIN" >/dev/null 2>&1; then
   echo "pi command not found: $PI_BIN" >&2
   exit 1
@@ -18,60 +23,120 @@ fi
 
 TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/mini-pm-skill-e2e.XXXXXX")"
 PROJECT_DIR="$TEST_ROOT/project"
-LOG_FILE="$TEST_ROOT/pi.log"
+TRACE_FILE="$TEST_ROOT/pi-trace.jsonl"
+PI_STDERR="$TEST_ROOT/pi-stderr.log"
+PERF_JSON="$TEST_ROOT/performance.json"
+PERF_MD="$TEST_ROOT/performance.md"
 
 echo "TEST_ROOT=$TEST_ROOT"
 echo "SKILL_DIR=$SKILL_DIR"
 echo "PI_MODEL=$PI_MODEL"
+echo "PI_THINKING=$PI_THINKING"
 
-read -r -d '' PROMPT <<EOF || true
-You are running an isolated end-to-end test for the mini-pm skill.
+mkdir -p "$PROJECT_DIR"
+
+PROMPT=$(cat <<EOF
+You are running an isolated functional and performance test for the mini-pm skill.
 
 Rules:
 - Use ONLY the mini-pm skill loaded from: $SKILL_DIR
-- Do not use MCP, other skills, web browsing, or files outside the skill and current test directory.
-- Work in the current directory.
-- Actually create files and run commands; do not just describe them.
+- Do not use MCP, other skills, web browsing, a browser, Playwright, or files outside the skill and current test directory.
+- Work in the current directory. It is empty; initialize Mini Project Manager here.
+- Do NOT modify project-manager.html after initialization.
+- Actually read and edit files, run commands, and validate; do not just describe.
 
 Task:
-Create a Mini Project Manager workspace in ./project using the skill's initialization script.
-Project title: Skill E2E Launch
+1. Initialize Mini Project Manager in the current folder with project title
+   "Website Launch" using the skill's init script.
 
-Use project-data.json as the canonical data file. After initialization, edit it so it contains exactly these five tasks:
+2. Add root summary task-root: title "Website Launch", type summary,
+   parentId null, order 10, status doing, progress 0, assignee "Program".
 
-1. id task-root, title "Skill E2E Launch", type summary, parentId null, order 10,
-   status doing, progress 0, dependsOn []
+3. Add summary task-discovery: title "Discovery", type summary,
+   parentId task-root, order 20, status doing, progress 0,
+   assignee "Research Lead".
 
-2. id task-discovery, title "Discovery", type task, parentId task-root, order 10,
-   status done, progress 100, start 2026-01-05, end 2026-01-07, durationDays 3,
-   assignee "Research", dependsOn []
+4. Add task-research under task-discovery, order 10:
+   title "Research", type task, status done, progress 100,
+   start 2026-01-05, end 2026-01-07, durationDays 3, assignee "Research",
+   dependsOn [].
 
-3. id task-design, title "Design", type task, parentId task-root, order 20,
-   status doing, progress 60, start 2026-01-08, end 2026-01-12, durationDays 5,
-   assignee "Design", dependsOn [{taskId:"task-discovery",type:"FS",lagDays:0,lagUnit:"calendar"}]
+5. Add task-requirements under task-discovery, order 20:
+   title "Requirements", type task, status todo, progress 0,
+   start 2026-01-08, end 2026-01-09, durationDays 2, assignee "Product",
+   dependsOn [{taskId:"task-research",type:"FS",lagDays:0,lagUnit:"calendar"}].
 
-4. id task-build, title "Build", type task, parentId task-root, order 30,
-   status todo, progress 0, start 2026-01-13, end 2026-01-20, durationDays 8,
-   assignee "Engineering", dependsOn [{taskId:"task-design",type:"FS",lagDays:0,lagUnit:"calendar"}]
+6. Add task-design under task-root, order 30:
+   title "Design", type task, status doing, progress 60,
+   start 2026-01-12, end 2026-01-16, durationDays 5, assignee "Design Team",
+   dependsOn [{taskId:"task-requirements",type:"FS",lagDays:0,lagUnit:"calendar"}].
 
-5. id task-launch, title "Launch", type milestone, parentId task-root, order 40,
-   status todo, progress 0, start 2026-01-21, end 2026-01-21, durationDays 1,
-   assignee "Release", dependsOn [{taskId:"task-build",type:"FS",lagDays:0,lagUnit:"calendar"}]
+7. Add summary task-build: title "Build", type summary,
+   parentId task-root, order 40, status doing, progress 0,
+   assignee "Engineering".
 
-Requirements:
-- Preserve schemaVersion "1.0.0".
-- Set revision to 2 and updatedAt to the current ISO timestamp.
-- Do not modify project-manager.html.
-- Run the skill validator on project/project-data.json.
-- Fix all validation errors and rerun the validator until it passes.
-- Finish with a line containing exactly: E2E_DONE
+8. Add task-frontend under task-build, order 10:
+   title "Frontend", type task, status doing, progress 25,
+   start 2026-01-19, end 2026-01-30, durationDays 12,
+   assignee "Frontend Team",
+   dependsOn [{taskId:"task-design",type:"FS",lagDays:0,lagUnit:"calendar"}].
+
+9. Add task-backend under task-build, order 20:
+   title "Backend", type task, status blocked, progress 40,
+   start 2026-01-19, end 2026-01-28, durationDays 10,
+   assignee "Backend Team",
+   dependsOn [{taskId:"task-design",type:"FS",lagDays:0,lagUnit:"calendar"}].
+
+10. Add milestone task-launch under task-root, order 60:
+    title "Launch", type milestone, status todo, progress 0,
+    start 2026-02-02, end 2026-02-02, durationDays 1,
+    assignee "Release",
+    dependsOn frontend and backend with FS:
+    [{taskId:"task-frontend",type:"FS",lagDays:0,lagUnit:"calendar"},
+     {taskId:"task-backend",type:"FS",lagDays:0,lagUnit:"calendar"}].
+
+11. Add temporary summary task-spike under task-build, order 30:
+    title "Spike", type summary, status todo, progress 0.
+    Add task-spike-child under task-spike, order 10:
+    title "Spike Child", type task, status todo, progress 0,
+    start 2026-01-20, end 2026-01-21, durationDays 2,
+    assignee "Lab",
+    dependsOn [{taskId:"task-design",type:"FS",lagDays:0,lagUnit:"calendar"}].
+    Add a temporary dependency from task-frontend to task-spike-child with FS.
+
+12. Modify existing tasks:
+    - task-requirements: progress 100, status done, assignee "Product Team".
+    - task-frontend: progress 50, assignee "Web Team".
+    - task-backend: reschedule to start 2026-01-20, end 2026-01-29,
+      durationDays 10.
+    - task-build: assignee "Engineering Team".
+
+13. Modify the milestone task-launch:
+    title "Public Launch", start 2026-02-05, end 2026-02-05,
+    assignee "Release Manager", keep durationDays 1.
+
+14. Delete task-spike. Apply the skill's cascade rule so task-spike,
+    task-spike-child, and every dependency reference to either task are removed.
+    task-frontend must still depend on task-design.
+
+15. Set order among root children: task-discovery 20, task-design 30,
+    task-build 40, task-launch 50 (task-root stays 10).
+
+16. Increment revision and refresh updatedAt.
+
+17. Run the skill validator on project-data.json. Fix every error and rerun
+    until it exits with 0.
+
+Finish with a line containing exactly: E2E_DONE
 EOF
+)
 
-ISOLATION_PROMPT="This is an isolated skill test. Use only the mini-pm skill. Do not use MCP, other skills, or web browsing."
+ISOLATION_PROMPT="This is an isolated skill test. Use only the mini-pm skill. Do not use MCP, other skills, a browser, or web browsing."
 
+set +e
 (
-  cd "$TEST_ROOT"
-  timeout "$PI_TIMEOUT" "$PI_BIN" --print \
+  cd "$PROJECT_DIR"
+  timeout "$PI_TIMEOUT" "$PI_BIN" --print --mode json \
     --skill "$SKILL_DIR" \
     --no-skills \
     --no-mcp \
@@ -83,24 +148,58 @@ ISOLATION_PROMPT="This is an isolated skill test. Use only the mini-pm skill. Do
     --tools read,bash,edit,write,ls,find,grep \
     --approve \
     --model "$PI_MODEL" \
-    --thinking high \
+    --thinking "$PI_THINKING" \
     --append-system-prompt "$ISOLATION_PROMPT" \
     "$PROMPT"
-) 2>&1 | tee "$LOG_FILE"
+) >"$TRACE_FILE" 2>"$PI_STDERR"
+PI_STATUS=$?
+set -e
 
-if [[ ! -f "$PROJECT_DIR/project-manager.html" ]]; then
-  echo "E2E failed: project-manager.html missing" >&2
+if [[ "$PI_STATUS" -ne 0 ]]; then
+  echo "Pi exited with status $PI_STATUS" >&2
+  cat "$PI_STDERR" >&2
   exit 1
 fi
-if [[ ! -f "$PROJECT_DIR/project-data.json" ]]; then
-  echo "E2E failed: project-data.json missing" >&2
-  exit 1
+
+VALIDATE_STATUS=0
+if ! node "$SKILL_DIR/scripts/validate-project.mjs" "$PROJECT_DIR/project-data.json"; then
+  VALIDATE_STATUS=1
 fi
 
-node "$SKILL_DIR/scripts/validate-project.mjs" "$PROJECT_DIR/project-data.json"
-node "$ROOT/scripts/verify-skill-e2e.mjs" "$PROJECT_DIR" "$SKILL_DIR"
+ANALYZE_STATUS=0
+if ! node "$ROOT/scripts/analyze-pi-trace.mjs" "$TRACE_FILE" \
+  --skill-dir "$SKILL_DIR" \
+  --project-dir "$PROJECT_DIR" \
+  --json "$PERF_JSON" \
+  --markdown "$PERF_MD" \
+  --strict >"$TEST_ROOT/performance.stdout.log"; then
+  ANALYZE_STATUS=1
+fi
+
+VERIFY_STATUS=0
+if ! node "$ROOT/scripts/verify-skill-e2e.mjs" "$PROJECT_DIR" "$SKILL_DIR"; then
+  VERIFY_STATUS=1
+fi
+
+echo
+echo "--- performance ---"
+cat "$PERF_MD"
+
+if [[ -n "${REPORT_DIR:-}" ]]; then
+  mkdir -p "$REPORT_DIR"
+  cp "$PERF_JSON" "$REPORT_DIR/skill-e2e-latest.json"
+  cp "$PERF_MD" "$REPORT_DIR/skill-e2e-latest.md"
+  echo "Performance report copied to $REPORT_DIR"
+fi
+
+if [[ "$VALIDATE_STATUS" -ne 0 || "$ANALYZE_STATUS" -ne 0 || "$VERIFY_STATUS" -ne 0 ]]; then
+  echo "E2E failed (validator=$VALIDATE_STATUS analyzer=$ANALYZE_STATUS verifier=$VERIFY_STATUS)" >&2
+  echo "Pi trace: $TRACE_FILE" >&2
+  echo "Pi stderr: $PI_STDERR" >&2
+  exit 1
+fi
 
 echo "E2E passed"
 echo "Artifacts: $PROJECT_DIR"
-echo "Pi log: $LOG_FILE"
-
+echo "Pi trace: $TRACE_FILE"
+echo "Performance: $PERF_JSON"

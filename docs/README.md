@@ -60,6 +60,7 @@
 | [CSV / Excel 导出](./export-formats.md) | CSV 列定义、XLSX 工作簿、公式注入、验收清单 |
 | [配色系统](./theme-system.md) | 三套配色、语义 token、类型/状态分工、新增方案步骤 |
 | [MVP 蓝图](./mvp-plan.md) | 第一阶段范围、第二阶段范围、非目标、实施顺序、验收标准、风险 |
+| [Skill E2E 与性能](./skill-performance.md) | mini-pm 的 Agent 功能测试、token/耗时记录与热点分析 |
 | [参考资料](./references.md) | 预研涉及的官方文档与核验提醒 |
 
 ## 已落地范围
