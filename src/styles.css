@@ -1858,7 +1858,7 @@ output {
 .mpm-today-line {
   position: absolute;
   top: 0;
-  bottom: 0;
+  bottom: auto;
   z-index: 5;
   width: 2px;
   background: var(--danger);

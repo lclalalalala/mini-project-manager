@@ -480,8 +480,10 @@ function positionTodayLine(): void {
   const start = gantt.config.start_date as Date | null | undefined;
   const end = gantt.config.end_date as Date | null | undefined;
   const existing = dataArea.querySelector<HTMLElement>(".mpm-today-line");
+  const rows = dataArea.querySelectorAll<HTMLElement>(".gantt_task_row");
+  const lastRow = rows[rows.length - 1];
 
-  if ((start && today < start) || (end && today >= end)) {
+  if (!lastRow || (start && today < start) || (end && today >= end)) {
     existing?.remove();
     return;
   }
@@ -494,6 +496,8 @@ function positionTodayLine(): void {
     dataArea.append(line);
   }
   line.style.left = `${gantt.posFromDate(today)}px`;
+  line.style.height = `${Math.max(0, lastRow.getBoundingClientRect().bottom - dataArea.getBoundingClientRect().top)}px`;
+  line.style.bottom = "auto";
 }
 
 function readScrollState(): { x: number; y: number } | null {
