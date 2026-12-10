@@ -97,6 +97,33 @@ try {
   }
   const ganttText = await page.locator(".gantt_container").textContent();
   if (!ganttText?.includes("设计组")) throw new Error("assignee missing from gantt grid");
+  const hoverBar = page.locator(".gantt_task_line", { hasText: "视觉稿与组件规范" });
+  const hoverBox = await hoverBar.boundingBox();
+  if (!hoverBox) throw new Error("gantt hover task missing");
+  await page.mouse.move(hoverBox.x + hoverBox.width / 2, hoverBox.y - 28, { steps: 4 });
+  await page.mouse.move(hoverBox.x + hoverBox.width / 2, hoverBox.y + hoverBox.height / 2, { steps: 8 });
+  await page.waitForFunction(() => {
+    const tooltip = document.querySelector(".gantt_tooltip");
+    return Boolean(
+      tooltip
+      && getComputedStyle(tooltip).display !== "none"
+      && tooltip.textContent?.includes("自然日")
+      && tooltip.textContent.includes("负责人")
+    );
+  });
+  const hoverTooltipText = await page.locator(".gantt_tooltip").textContent();
+  if (!hoverTooltipText?.includes("视觉稿与组件规范") || !hoverTooltipText.includes("工作日")) {
+    throw new Error("gantt hover tooltip content missing");
+  }
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(80);
+
+  await page.locator("[data-gantt-fullscreen]").click();
+  await page.waitForFunction(() => Boolean(document.fullscreenElement));
+  await page.waitForSelector(".gantt-fullscreen-exit");
+  await page.locator(".gantt-fullscreen-exit").click();
+  await page.waitForFunction(() => !document.fullscreenElement);
+  await page.waitForFunction(() => document.querySelectorAll(".gantt_task_line").length >= 7);
   const milestoneBar = page.locator(".gantt_task_line.gantt_milestone").first();
   const milestoneContent = milestoneBar.locator(".gantt_task_content");
   const milestoneBox = await milestoneContent.boundingBox();
@@ -168,6 +195,15 @@ try {
   if (dragTooltip.hidden || !dragTooltip.text.includes("自然日") || !dragTooltip.text.includes("工作日")) {
     throw new Error("gantt drag tooltip missing duration details");
   }
+  const hoverTooltipDuringDrag = await page.evaluate(() => {
+    const tooltip = document.querySelector(".gantt_tooltip");
+    return Boolean(
+      tooltip
+      && getComputedStyle(tooltip).display !== "none"
+      && getComputedStyle(tooltip).visibility !== "hidden"
+    );
+  });
+  if (hoverTooltipDuringDrag) throw new Error("gantt hover tooltip should hide during drag");
   await page.mouse.up();
   await page.waitForTimeout(400);
   if (!(await page.locator(".gantt-drag-tooltip").evaluate((element) => element.hidden))) {

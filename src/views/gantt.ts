@@ -1,6 +1,7 @@
 import { gantt } from "dhtmlx-gantt";
 import "dhtmlx-gantt/codebase/dhtmlxgantt.css";
 import type { Filters, ProjectDocument, ProjectTask } from "../types";
+import { STATUS_LABELS, TYPE_LABELS } from "../types";
 import { filtersActive, isOverdue, visibleRows, type TaskRow } from "../filters";
 import { addDays, daysInclusive, formatRange, parseISODate, toISODate, todayISO, workingDaysInclusive } from "../model/date";
 import type { ProjectStore } from "../store";
@@ -28,6 +29,11 @@ let taskDragCancelHandler: string | number | null = null;
 let rowDragStartHandler: string | number | null = null;
 let rowDragBeforeEndHandler: string | number | null = null;
 let rowDragEndHandler: string | number | null = null;
+let fullscreenExpandHandler: string | number | null = null;
+let fullscreenCollapseHandler: string | number | null = null;
+let tooltipReadyHandler: string | number | null = null;
+let pluginsInitialized = false;
+let ganttDragging = false;
 let lastDragAt = 0;
 let pointerDown: { x: number; y: number } | null = null;
 let dragTooltip: HTMLElement | null = null;
@@ -83,6 +89,7 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
               <button type="button" data-gantt-scale="month" aria-pressed="${scale === "month"}">月</button>
             </div>
             <button class="btn btn-small btn-ghost" type="button" data-gantt-today>今天</button>
+            <button class="btn btn-small btn-ghost" type="button" data-gantt-fullscreen aria-pressed="false">全屏</button>
           </div>
         </div>
         <div class="dhtmlx-gantt-host" id="mpm-gantt-host"></div>
@@ -110,6 +117,14 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
         gantt.showDate(new Date());
       } catch {
         // The current range may not include today.
+      }
+      return;
+    }
+    if ((event.target as Element).closest("[data-gantt-fullscreen]")) {
+      try {
+        gantt.ext.fullscreen?.toggle();
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : "无法进入全屏", "error");
       }
       return;
     }
@@ -150,6 +165,14 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
 
 function initializeGantt(target: HTMLElement): void {
   const dark = document.documentElement.dataset.theme === "dark";
+  if (!pluginsInitialized) {
+    gantt.plugins({ tooltip: true, fullscreen: true });
+    pluginsInitialized = true;
+  }
+  detachGanttEvent(tooltipReadyHandler);
+  tooltipReadyHandler = gantt.attachEvent("onGanttReady", () => {
+    configureTaskTooltips();
+  });
   try {
     gantt.setSkin(dark ? "dark" : "terrace");
   } catch {
@@ -198,6 +221,31 @@ function initializeGantt(target: HTMLElement): void {
     new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric" }).format(date);
   gantt.templates.task_class = (_start: Date, _end: Date, task) =>
     `mpm-status-${(task as { status?: string }).status ?? "todo"}`;
+  gantt.templates.tooltip_text = (start: Date, end: Date, task: { id?: string | number }) => {
+    if (ganttDragging) return "";
+    const source = currentOptions?.store.getTask(String(task.id));
+    if (!source) return "";
+
+    const startISO = dateValueToISO(start) ?? source.start;
+    let endISO = dateValueToISO(end) ?? source.end;
+    if (source.type === "milestone") endISO = startISO;
+    else if (endISO) endISO = addDays(endISO, -1);
+    const duration = startISO && endISO ? daysInclusive(startISO, endISO) : 0;
+    const workingDays = startISO && endISO ? workingDaysInclusive(startISO, endISO) : 0;
+    const assignee = source.assignee
+      ? `<div class="mpm-gantt-tooltip-row">负责人：${escapeHtml(source.assignee)}</div>`
+      : "";
+
+    return `
+      <div class="mpm-gantt-tooltip">
+        <strong>${escapeHtml(source.title)}</strong>
+        <div class="mpm-gantt-tooltip-row">${escapeHtml(TYPE_LABELS[source.type])} · ${escapeHtml(STATUS_LABELS[source.status])} · ${source.progress}%</div>
+        <div class="mpm-gantt-tooltip-row">${escapeHtml(formatRange(startISO ?? undefined, endISO ?? undefined))}</div>
+        <div class="mpm-gantt-tooltip-row">自然日 ${duration} 天 · 工作日 ${workingDays} 天</div>
+        ${assignee}
+      </div>
+    `;
+  };
   if (taskClickHandler !== null) {
     try {
       gantt.detachEvent(taskClickHandler as string);
@@ -217,12 +265,15 @@ function initializeGantt(target: HTMLElement): void {
     lastDragAt = Date.now();
     const task = currentOptions?.store.getTask(String(id));
     if (!task || task.type === "summary") return false;
-    if (mode === "progress") return task.type === "task";
+    if (mode === "progress" && task.type !== "task") return false;
+    ganttDragging = true;
+    gantt.ext.tooltips?.tooltip.hide();
     return true;
   });
   detachGanttEvent(taskDragHandler);
   taskDragHandler = gantt.attachEvent("onAfterTaskDrag", (id, mode) => {
     lastDragAt = Date.now();
+    ganttDragging = false;
     hideGanttDragTooltip();
     syncGanttDrag(String(id), mode);
   });
@@ -232,7 +283,16 @@ function initializeGantt(target: HTMLElement): void {
   });
   detachGanttEvent(taskDragCancelHandler);
   taskDragCancelHandler = gantt.attachEvent("onTaskDragCancel", () => {
+    ganttDragging = false;
     hideGanttDragTooltip();
+  });
+  detachGanttEvent(fullscreenExpandHandler);
+  fullscreenExpandHandler = gantt.attachEvent("onExpand", () => {
+    updateFullscreenUi(true);
+  });
+  detachGanttEvent(fullscreenCollapseHandler);
+  fullscreenCollapseHandler = gantt.attachEvent("onCollapse", () => {
+    updateFullscreenUi(false);
   });
   detachGanttEvent(rowDragStartHandler);
   rowDragStartHandler = gantt.attachEvent("onRowDragStart", () => {
@@ -263,6 +323,25 @@ function initializeGantt(target: HTMLElement): void {
   }, true);
   host = target;
   gantt.init(target);
+}
+
+function configureTaskTooltips(): void {
+  const tooltips = gantt.ext.tooltips;
+  if (!tooltips) return;
+  tooltips.detach("[data-task-id]:not(.gantt_task_row)");
+  tooltips.detach(".gantt_task_line");
+  tooltips.tooltipFor({
+    selector: ".gantt_task_line",
+    global: false,
+    html: (_event, node) => {
+      const taskId = node.getAttribute("data-task-id") ?? node.getAttribute("task_id");
+      const task = taskId ? gantt.getTask(taskId) : null;
+      if (!task) return "";
+      const start = task.start_date instanceof Date ? task.start_date : new Date(String(task.start_date));
+      const end = task.end_date instanceof Date ? task.end_date : start;
+      return gantt.templates.tooltip_text(start, end, task) || "";
+    }
+  });
 }
 
 function detachGanttEvent(handler: string | number | null): void {
@@ -510,6 +589,30 @@ function ensureDragTooltip(): HTMLElement {
 
 function hideGanttDragTooltip(): void {
   if (dragTooltip) dragTooltip.hidden = true;
+}
+
+function updateFullscreenUi(active: boolean): void {
+  const button = currentRoot?.querySelector<HTMLButtonElement>("[data-gantt-fullscreen]");
+  if (button) {
+    button.textContent = active ? "退出全屏" : "全屏";
+    button.setAttribute("aria-pressed", String(active));
+  }
+
+  let exitButton = document.querySelector<HTMLButtonElement>(".gantt-fullscreen-exit");
+  if (!active) {
+    exitButton?.remove();
+    return;
+  }
+  if (!exitButton) {
+    exitButton = document.createElement("button");
+    exitButton.type = "button";
+    exitButton.className = "gantt-fullscreen-exit";
+    exitButton.textContent = "退出全屏";
+    exitButton.addEventListener("click", () => {
+      gantt.ext.fullscreen?.collapse();
+    });
+    document.body.append(exitButton);
+  }
 }
 
 function readScrollState(): { x: number; y: number } | null {
