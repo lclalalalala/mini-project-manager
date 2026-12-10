@@ -20,9 +20,15 @@ export interface BoardViewOptions {
   onAdd: (status: TaskStatus) => void;
   onDelete: (taskId: string) => void;
   onClearFilters: () => void;
+  onDragStateChange?: (dragging: boolean) => void;
 }
 
 let sortables: Sortable[] = [];
+let dragging = false;
+
+export function isBoardDragging(): boolean {
+  return dragging;
+}
 
 export function renderBoardView(root: HTMLElement, options: BoardViewOptions): void {
   destroySortables();
@@ -119,7 +125,13 @@ export function renderBoardView(root: HTMLElement, options: BoardViewOptions): v
       preventOnFilter: false,
       ghostClass: "sortable-ghost",
       dragClass: "is-dragging",
+      onStart: () => {
+        dragging = true;
+        options.onDragStateChange?.(true);
+      },
       onEnd: (event) => {
+        dragging = false;
+        options.onDragStateChange?.(false);
         const targetColumn = (event.to.dataset.status ?? status) as TaskStatus;
         const cards = [...event.to.querySelectorAll<HTMLElement>(".task-card")];
         const updates = cards
@@ -143,6 +155,7 @@ export function renderBoardView(root: HTMLElement, options: BoardViewOptions): v
 }
 
 export function destroyBoardView(): void {
+  dragging = false;
   destroySortables();
 }
 

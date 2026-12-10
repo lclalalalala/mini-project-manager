@@ -26,7 +26,7 @@ import { buildCsv, buildXlsx, exportFilename } from "./export";
 import { openTaskDialog as showTaskDialog } from "./task-form";
 import { createDemoDocument } from "./demo";
 import { resetListView, renderListView } from "./views/list";
-import { destroyBoardView, renderBoardView } from "./views/board";
+import { destroyBoardView, isBoardDragging, renderBoardView } from "./views/board";
 import { destroyGantt, renderGanttView } from "./views/gantt";
 import { escapeHtml, formValue, showToast } from "./ui";
 import "./theme.css";
@@ -57,6 +57,9 @@ let conflictOpen = false;
 let documentEpoch = 0;
 let reloadInFlight = false;
 let restoreToken = 0;
+let switchInFlight = false;
+let boardRenderPending = false;
+let confirmQueue: Promise<void> = Promise.resolve();
 
 void boot();
 
@@ -263,10 +266,21 @@ async function openProject(): Promise<void> {
   cancelPendingRestore();
   if (dirty && !(await confirmDiscard("打开其他文件"))) return;
   const openEpoch = documentEpoch;
+  const openStore = store;
+  const openGeneration = openStore?.generation ?? 0;
+  const unchanged = (): boolean =>
+    documentEpoch === openEpoch
+    && store === openStore
+    && (!openStore || openStore.generation === openGeneration);
+  switchInFlight = true;
+  window.clearTimeout(saveTimer);
   try {
     if (canUseFilePicker()) {
       const picked = await pickProjectFile();
-      if (documentEpoch !== openEpoch) return;
+      if (!unchanged()) {
+        showToast("打开期间当前项目已修改，已取消打开");
+        return;
+      }
       const document = parseProjectText(picked.text);
       let state = await queryPermission(picked.handle);
       if (state === "prompt") {
@@ -276,7 +290,10 @@ async function openProject(): Promise<void> {
           state = "prompt";
         }
       }
-      if (documentEpoch !== openEpoch) return;
+      if (!unchanged()) {
+        showToast("打开期间当前项目已修改，已取消打开");
+        return;
+      }
       activateDocument(document, {
         handle: picked.handle,
         name: picked.handle.name,
@@ -295,7 +312,10 @@ async function openProject(): Promise<void> {
     const file = await chooseFileViaInput();
     if (!file) return;
     const document = parseProjectText(await file.text());
-    if (documentEpoch !== openEpoch) return;
+    if (!unchanged()) {
+      showToast("打开期间当前项目已修改，已取消打开");
+      return;
+    }
     activateDocument(document, {
       handle: null,
       name: file.name,
@@ -307,6 +327,9 @@ async function openProject(): Promise<void> {
   } catch (error) {
     if (isAbortError(error)) return;
     await showError("无法打开项目", error);
+  } finally {
+    switchInFlight = false;
+    if (dirty && store === openStore) scheduleAutoSave();
   }
 }
 
@@ -314,15 +337,27 @@ async function createProject(): Promise<void> {
   cancelPendingRestore();
   if (dirty && !(await confirmDiscard("新建项目"))) return;
   const createEpoch = documentEpoch;
+  const createStore = store;
+  const createGeneration = createStore?.generation ?? 0;
+  const unchanged = (): boolean =>
+    documentEpoch === createEpoch
+    && store === createStore
+    && (!createStore || createStore.generation === createGeneration);
   const document = createEmptyDocument();
+  switchInFlight = true;
+  window.clearTimeout(saveTimer);
   try {
     if (canUseSavePicker()) {
       const handle = await pickSaveFile(suggestedJsonName(document));
-      if (documentEpoch !== createEpoch) {
-        showToast("文档已切换，已取消新建项目");
+      if (!unchanged()) {
+        showToast("新建期间当前项目已修改，已取消新建");
         return;
       }
       await writeHandle(handle, toStoredDocument(document));
+      if (!unchanged()) {
+        showToast("新建期间当前项目已修改，已保留当前项目；目标文件已写入空项目");
+        return;
+      }
       let state = await queryPermission(handle);
       if (state === "prompt") {
         try {
@@ -331,7 +366,10 @@ async function createProject(): Promise<void> {
           state = "prompt";
         }
       }
-      if (documentEpoch !== createEpoch) return;
+      if (!unchanged()) {
+        showToast("新建期间当前项目已修改，已保留当前项目；目标文件已写入空项目");
+        return;
+      }
       activateDocument(document, {
         handle,
         name: handle.name,
@@ -360,6 +398,9 @@ async function createProject(): Promise<void> {
   } catch (error) {
     if (isAbortError(error)) return;
     await showError("无法新建项目", error);
+  } finally {
+    switchInFlight = false;
+    if (dirty && store === createStore) scheduleAutoSave();
   }
 }
 
@@ -471,6 +512,10 @@ function statCard(label: string, value: string, className = ""): string {
 
 function renderView(): void {
   if (!store) return;
+  if (currentView === "board" && isBoardDragging()) {
+    boardRenderPending = true;
+    return;
+  }
   const root = byId("view-root");
   if (renderedView !== null && renderedView !== currentView) {
     if (renderedView === "board") destroyBoardView();
@@ -496,7 +541,15 @@ function renderView(): void {
       onEdit: openTask,
       onAdd: (status) => openNewTask(status),
       onDelete: (taskId) => void deleteTask(taskId),
-      onClearFilters: clearFilters
+      onClearFilters: clearFilters,
+      onDragStateChange: (dragging) => {
+        if (dragging || !boardRenderPending) return;
+        window.setTimeout(() => {
+          if (!boardRenderPending || !store) return;
+          boardRenderPending = false;
+          renderAll();
+        }, 0);
+      }
     });
   } else {
     renderGanttView(root, {
@@ -571,7 +624,7 @@ function saveProject(allowPrompt: boolean): Promise<void> {
 
 async function doSave(allowPrompt: boolean): Promise<void> {
   if (!store) return;
-  if (reloadInFlight) return;
+  if (reloadInFlight || switchInFlight) return;
   if (!fileHandle) {
     if (allowPrompt) await saveAs();
     return;
@@ -648,7 +701,7 @@ async function doSave(allowPrompt: boolean): Promise<void> {
 
 function scheduleAutoSave(): void {
   window.clearTimeout(saveTimer);
-  if (!store || !fileHandle || autoSaveBlocked || reloadInFlight) return;
+  if (!store || !fileHandle || autoSaveBlocked || reloadInFlight || switchInFlight) return;
   saveTimer = window.setTimeout(() => {
     if (!store || !fileHandle || !dirty || autoSaveBlocked) return;
     if (saving) {
@@ -679,7 +732,7 @@ async function ensurePermission(
 }
 
 async function saveAs(): Promise<void> {
-  if (!store || saving || reloadInFlight) return;
+  if (!store || saving || reloadInFlight || switchInFlight) return;
   const saveStore = store;
   const saveEpoch = documentEpoch;
   const document = saveStore.snapshot;
@@ -1189,6 +1242,15 @@ interface ConfirmOptions {
 }
 
 function confirmAction(options: ConfirmOptions): Promise<boolean> {
+  const run = confirmQueue.then(
+    () => showConfirmDialog(options),
+    () => showConfirmDialog(options)
+  );
+  confirmQueue = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+function showConfirmDialog(options: ConfirmOptions): Promise<boolean> {
   const dialog = byId<HTMLDialogElement>("confirm-dialog");
   dialog.innerHTML = `
     <header class="dialog-head">
@@ -1222,7 +1284,6 @@ function confirmAction(options: ConfirmOptions): Promise<boolean> {
       finish(false);
     };
     dialog.onclose = () => finish(false);
-    if (dialog.open) dialog.close();
     dialog.showModal();
   });
 }

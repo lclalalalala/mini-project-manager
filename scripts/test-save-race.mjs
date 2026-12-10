@@ -20,6 +20,10 @@ try {
   await testConflictReloadKeepsEditsMadeDuringRead();
   await testRestoreDoesNotOverrideUserOpen();
   await testRestoreDoesNotOverrideUserNew();
+  await testOpenKeepsEditsMadeWhilePicking();
+  await testNewKeepsEditsMadeWhilePicking();
+  await testBoardDragSurvivesAutosaveCommit();
+  await testConfirmDialogQueuesAsyncError();
   console.log(JSON.stringify({ ok: true }, null, 2));
 } finally {
   await browser.close();
@@ -282,6 +286,117 @@ async function testRestoreDoesNotOverrideUserNew() {
   }
 }
 
+async function testOpenKeepsEditsMadeWhilePicking() {
+  const { context, page } = await openApp(demoText);
+  try {
+    await loadProject(page);
+    await page.evaluate(() => window.__setOpenPickerDelay(800));
+    await page.locator("#open-button").click();
+    await page.locator("#add-task-button").click();
+    await page.locator("#task-title-input").fill("During Open");
+    await page.locator("#task-form button[type='submit']").click();
+    await page.waitForTimeout(1_200);
+
+    const visible = await page.evaluate(
+      () => document.body.textContent?.includes("During Open") ?? false
+    );
+    if (!visible) {
+      throw new Error("edit made while the open picker was active was discarded");
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+async function testNewKeepsEditsMadeWhilePicking() {
+  const { context, page } = await openApp(demoText);
+  try {
+    await loadProject(page);
+    await page.evaluate(() => window.__setSavePickerDelay(800));
+    await page.locator("#new-button").click();
+    await page.locator("#add-task-button").click();
+    await page.locator("#task-title-input").fill("During New");
+    await page.locator("#task-form button[type='submit']").click();
+    await page.waitForTimeout(1_200);
+
+    const visible = await page.evaluate(
+      () => document.body.textContent?.includes("During New") ?? false
+    );
+    if (!visible) {
+      throw new Error("edit made while the new-project picker was active was discarded");
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+async function testBoardDragSurvivesAutosaveCommit() {
+  const { context, page } = await openApp(demoText);
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  try {
+    await loadProject(page);
+    await editProgress(page, "demo-design", "70");
+    await page.locator("[data-view='board']").click();
+    await page.keyboard.press("Control+s");
+    await page.waitForFunction(() => window.__saveStarted === true);
+
+    const source = page.locator(".board-cards[data-status='doing'] .task-card[data-id='demo-design']");
+    const target = page.locator(".board-cards[data-status='todo']");
+    const sourceBox = await source.boundingBox();
+    const targetBox = await target.boundingBox();
+    if (!sourceBox || !targetBox) throw new Error("board drag targets are not visible");
+
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 8, sourceBox.y + sourceBox.height / 2 + 8, { steps: 5 });
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 80, { steps: 20 });
+    await page.waitForFunction(() => window.__writeLog.length >= 1, null, { timeout: 8_000 });
+    await page.waitForTimeout(250);
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+
+    const moved = await page.locator(
+      ".board-cards[data-status='todo'] .task-card[data-id='demo-design']"
+    ).count();
+    if (moved !== 1) {
+      throw new Error("board drag was lost when autosave re-rendered the view");
+    }
+    if (pageErrors.length) {
+      throw new Error(`board drag raised page errors: ${pageErrors.join(" | ")}`);
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+async function testConfirmDialogQueuesAsyncError() {
+  const { context, page } = await openApp(demoText, { failCreateWrites: true });
+  try {
+    await loadProject(page);
+    await editProgress(page, "demo-design", "72");
+    await page.locator("#new-button").click();
+    await page.locator("#confirm-dialog [data-confirm-ok]").click();
+    await page.waitForFunction(() => window.__createBStarted === true);
+
+    await page.locator("[data-view='list']").click();
+    await page.locator("tr[data-row-id='demo-design'] [data-action='delete']").click();
+    await page.locator("#confirm-dialog[open]").waitFor();
+    await page.waitForTimeout(1_100);
+
+    const activeTitle = await page.locator("#confirm-dialog h1").textContent();
+    if (activeTitle !== "删除任务") {
+      throw new Error(`async error replaced the pending confirmation: ${activeTitle}`);
+    }
+    await page.locator("[data-confirm-cancel]").click();
+    await page.waitForFunction(
+      () => document.querySelector("#confirm-dialog h1")?.textContent === "无法新建项目"
+    );
+  } finally {
+    await context.close();
+  }
+}
+
 async function testReloadCancelsPendingAutosave() {
   const { context, page } = await openApp(demoText);
   try {
@@ -355,8 +470,8 @@ async function openApp(demo, options = {}) {
     let currentA = source;
     let currentB = "{}";
     let readDelay = 0;
-    const pickerDelay = settings.openPickerDelay ?? 0;
-    const savePickerDelay = settings.savePickerDelay ?? 0;
+    let pickerDelay = settings.openPickerDelay ?? 0;
+    let savePickerDelay = settings.savePickerDelay ?? 0;
     const handleA = {
       name: "project-A.json",
       getFile: async () => {
@@ -386,14 +501,21 @@ async function openApp(demo, options = {}) {
       getFile: async () => new File([currentB], "project-B.json", { type: "application/json" }),
       queryPermission: async () => "granted",
       requestPermission: async () => "granted",
-      createWritable: async () => ({
-        write: async (text) => {
-          await sleep(50);
-          currentB = text;
-          window.__writeLog.push({ source: "B", text });
-        },
-        close: async () => {}
-      })
+      createWritable: async () => {
+        window.__createBStarted = true;
+        if (settings.failCreateWrites) {
+          await sleep(900);
+          throw new DOMException("write denied", "NotAllowedError");
+        }
+        return {
+          write: async (text) => {
+            await sleep(50);
+            currentB = text;
+            window.__writeLog.push({ source: "B", text });
+          },
+          close: async () => {}
+        };
+      }
     };
     window.__bumpExternalRevision = () => {
       const document = JSON.parse(currentA);
@@ -403,6 +525,12 @@ async function openApp(demo, options = {}) {
     };
     window.__setReadDelay = (milliseconds) => {
       readDelay = milliseconds;
+    };
+    window.__setOpenPickerDelay = (milliseconds) => {
+      pickerDelay = milliseconds;
+    };
+    window.__setSavePickerDelay = (milliseconds) => {
+      savePickerDelay = milliseconds;
     };
     window.showOpenFilePicker = async () => {
       if (pickerDelay) await sleep(pickerDelay);
@@ -478,7 +606,8 @@ async function openApp(demo, options = {}) {
       restoreText: options.restoreText ?? null,
       restoreReadDelay: options.restoreReadDelay ?? 0,
       openPickerDelay: options.openPickerDelay ?? 0,
-      savePickerDelay: options.savePickerDelay ?? 0
+      savePickerDelay: options.savePickerDelay ?? 0,
+      failCreateWrites: Boolean(options.failCreateWrites)
     }
   });
   const page = await context.newPage();
