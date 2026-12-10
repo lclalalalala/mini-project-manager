@@ -36,6 +36,12 @@ try {
   if (!projectTitle?.includes("官网改版")) throw new Error("demo project title missing");
   const workingText = await page.locator(".task-table").textContent();
   if (!workingText?.includes("工作日")) throw new Error("working-day annotation missing");
+  if (!workingText.includes("项目组")) throw new Error("assignee missing from task list");
+
+  await page.locator("tr[data-row-id='demo-design'] .task-title-button").click();
+  const assigneeValue = await page.locator("#task-assignee-input").inputValue();
+  if (assigneeValue !== "设计组") throw new Error(`assignee not loaded in task form: ${assigneeValue}`);
+  await page.locator("#task-dialog [data-close-dialog]").click();
 
   await page.locator("#add-task-button").click();
   await page.locator("#task-title-input").fill("Smoke 新任务");
@@ -54,6 +60,12 @@ try {
   await page.waitForFunction(() => document.querySelectorAll(".gantt_task_line").length >= 7);
   const links = await page.locator(".gantt_task_link").count();
   if (links < 1) throw new Error("gantt dependency links missing");
+  for (const status of ["todo", "doing", "blocked", "done"]) {
+    const count = await page.locator(`.gantt_task_line.mpm-status-${status}`).count();
+    if (!count) throw new Error(`gantt status color class missing: ${status}`);
+  }
+  const ganttText = await page.locator(".gantt_container").textContent();
+  if (!ganttText?.includes("设计组")) throw new Error("assignee missing from gantt grid");
 
   const themeBefore = await page.locator("html").getAttribute("data-theme");
   await page.locator("#theme-button").click();
@@ -85,6 +97,8 @@ try {
   const csv = await readFile(csvPath, "utf8");
   if (!csv.startsWith("\uFEFF")) throw new Error("CSV missing UTF-8 BOM");
   if (!csv.includes("dependsOn")) throw new Error("CSV missing dependency column");
+  if (!csv.includes("assignee")) throw new Error("CSV missing assignee column");
+  if (!csv.includes("设计组")) throw new Error("CSV missing assignee value");
 
   await page.locator("#more-button").click();
   const xlsxDownloadPromise = page.waitForEvent("download");
