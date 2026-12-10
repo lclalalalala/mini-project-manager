@@ -6,6 +6,7 @@ export class ProjectStore {
   private document: ProjectDocument;
   private listeners = new Set<() => void>();
   private version = 0;
+  private editRevisionValue = 0;
 
   constructor(document: ProjectDocument) {
     this.document = prepareDocument(document);
@@ -21,6 +22,10 @@ export class ProjectStore {
 
   get generation(): number {
     return this.version;
+  }
+
+  get editRevision(): number {
+    return this.editRevisionValue;
   }
 
   subscribe(listener: () => void): () => void {
@@ -120,6 +125,7 @@ export class ProjectStore {
   replaceDocument(document: ProjectDocument): void {
     this.document = prepareDocument(document);
     this.version += 1;
+    this.editRevisionValue += 1;
     this.emit();
   }
 
@@ -128,6 +134,7 @@ export class ProjectStore {
     mutator(draft);
     this.document = prepareDocument(draft);
     this.version += 1;
+    this.editRevisionValue += 1;
     this.emit();
   }
 

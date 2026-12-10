@@ -133,18 +133,13 @@ export function renderBoardView(root: HTMLElement, options: BoardViewOptions): v
         dragging = false;
         options.onDragStateChange?.(false);
         const targetColumn = (event.to.dataset.status ?? status) as TaskStatus;
-        const cards = [...event.to.querySelectorAll<HTMLElement>(".task-card")];
-        const updates = cards
-          .map((cardElement, index) => ({
-            id: cardElement.dataset.id ?? "",
-            status: targetColumn,
-            order: (index + 1) * 10
-          }))
-          .filter((update) => update.id);
-        if (!updates.length) return;
+        const taskId = event.item.dataset.id;
+        if (!taskId) return;
         window.setTimeout(() => {
           try {
-            options.store.updateTasks(updates);
+            const task = options.store.getTask(taskId);
+            if (!task || task.status === targetColumn) return;
+            options.store.updateTask(taskId, { status: targetColumn });
           } catch (error) {
             showToast(error instanceof Error ? error.message : "调整看板失败", "error");
           }

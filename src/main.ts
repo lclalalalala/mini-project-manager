@@ -267,11 +267,11 @@ async function openProject(): Promise<void> {
   if (dirty && !(await confirmDiscard("打开其他文件"))) return;
   const openEpoch = documentEpoch;
   const openStore = store;
-  const openGeneration = openStore?.generation ?? 0;
+  const openEditRevision = openStore?.editRevision ?? 0;
   const unchanged = (): boolean =>
     documentEpoch === openEpoch
     && store === openStore
-    && (!openStore || openStore.generation === openGeneration);
+    && (!openStore || openStore.editRevision === openEditRevision);
   switchInFlight = true;
   window.clearTimeout(saveTimer);
   try {
@@ -338,11 +338,11 @@ async function createProject(): Promise<void> {
   if (dirty && !(await confirmDiscard("新建项目"))) return;
   const createEpoch = documentEpoch;
   const createStore = store;
-  const createGeneration = createStore?.generation ?? 0;
+  const createEditRevision = createStore?.editRevision ?? 0;
   const unchanged = (): boolean =>
     documentEpoch === createEpoch
     && store === createStore
-    && (!createStore || createStore.generation === createGeneration);
+    && (!createStore || createStore.editRevision === createEditRevision);
   const document = createEmptyDocument();
   switchInFlight = true;
   window.clearTimeout(saveTimer);

@@ -24,6 +24,8 @@ try {
   await testNewKeepsEditsMadeWhilePicking();
   await testBoardDragSurvivesAutosaveCommit();
   await testConfirmDialogQueuesAsyncError();
+  await testSaveCommitDoesNotCancelOpen();
+  await testBoardDragPreservesSiblingOrder();
   console.log(JSON.stringify({ ok: true }, null, 2));
 } finally {
   await browser.close();
@@ -397,6 +399,65 @@ async function testConfirmDialogQueuesAsyncError() {
   }
 }
 
+async function testSaveCommitDoesNotCancelOpen() {
+  const chosen = demoWithTitle(demoText, "Chosen Project");
+  const { context, page } = await openApp(demoText, { openText: chosen });
+  try {
+    await loadProject(page);
+    await editProgress(page, "demo-design", "68");
+    await page.keyboard.press("Control+s");
+    await page.waitForFunction(() => window.__saveStarted === true);
+    await page.evaluate(() => {
+      window.__setOpenTarget("C");
+      window.__setOpenPickerDelay(2_600);
+    });
+    await page.locator("#open-button").click();
+    await page.locator("#confirm-dialog [data-confirm-ok]").click();
+    await page.waitForFunction(
+      () => document.querySelector("#project-title")?.textContent === "Chosen Project",
+      null,
+      { timeout: 8_000 }
+    );
+  } finally {
+    await context.close();
+  }
+}
+
+async function testBoardDragPreservesSiblingOrder() {
+  const { context, page } = await openApp(demoText);
+  try {
+    await loadProject(page);
+    const before = await page.locator("tr[data-row-id]").evaluateAll(
+      (rows) => rows.map((row) => row.getAttribute("data-row-id"))
+    );
+    await page.locator("[data-view='board']").click();
+
+    const source = page.locator(".board-cards[data-status='doing'] .task-card[data-id='demo-build']");
+    const target = page.locator(".board-cards[data-status='doing']");
+    const sourceBox = await source.boundingBox();
+    const targetBox = await target.boundingBox();
+    if (!sourceBox || !targetBox) throw new Error("board drag targets are not visible");
+
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + 5, { steps: 5 });
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + 30, { steps: 20 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+
+    await page.locator("[data-view='list']").click();
+    await waitForTaskRows(page, 7);
+    const after = await page.locator("tr[data-row-id]").evaluateAll(
+      (rows) => rows.map((row) => row.getAttribute("data-row-id"))
+    );
+    if (JSON.stringify(after) !== JSON.stringify(before)) {
+      throw new Error(`board drag changed canonical sibling order: ${JSON.stringify({ before, after })}`);
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 async function testReloadCancelsPendingAutosave() {
   const { context, page } = await openApp(demoText);
   try {
@@ -469,6 +530,8 @@ async function openApp(demo, options = {}) {
     window.__writeAttempts = 0;
     let currentA = source;
     let currentB = "{}";
+    let currentC = settings.openText ?? source;
+    let openTarget = "A";
     let readDelay = 0;
     let pickerDelay = settings.openPickerDelay ?? 0;
     let savePickerDelay = settings.savePickerDelay ?? 0;
@@ -517,6 +580,18 @@ async function openApp(demo, options = {}) {
         };
       }
     };
+    const handleC = {
+      name: "project-C.json",
+      getFile: async () => new File([currentC], "project-C.json", { type: "application/json" }),
+      queryPermission: async () => "granted",
+      requestPermission: async () => "granted",
+      createWritable: async () => ({
+        write: async (text) => {
+          currentC = text;
+        },
+        close: async () => {}
+      })
+    };
     window.__bumpExternalRevision = () => {
       const document = JSON.parse(currentA);
       document.revision += 1;
@@ -532,9 +607,12 @@ async function openApp(demo, options = {}) {
     window.__setSavePickerDelay = (milliseconds) => {
       savePickerDelay = milliseconds;
     };
+    window.__setOpenTarget = (target) => {
+      openTarget = target;
+    };
     window.showOpenFilePicker = async () => {
       if (pickerDelay) await sleep(pickerDelay);
-      return [handleA];
+      return [openTarget === "C" ? handleC : handleA];
     };
     window.showSaveFilePicker = async () => {
       if (savePickerDelay) await sleep(savePickerDelay);
@@ -605,6 +683,7 @@ async function openApp(demo, options = {}) {
       failWrites: Boolean(options.failWrites),
       restoreText: options.restoreText ?? null,
       restoreReadDelay: options.restoreReadDelay ?? 0,
+      openText: options.openText ?? null,
       openPickerDelay: options.openPickerDelay ?? 0,
       savePickerDelay: options.savePickerDelay ?? 0,
       failCreateWrites: Boolean(options.failCreateWrites)
