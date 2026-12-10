@@ -1,8 +1,8 @@
 # Mini Project Manager
 
-一个完全离线、双击即可运行的 HTML 项目管理工具。应用是一个 HTML 文件，项目数据保存在同目录的 YAML 文件中，支持任务列表、Kanban、Gantt、里程碑、依赖关系与进度追踪。
+一个完全离线、双击即可运行的 HTML 项目管理工具。应用是一个 HTML 文件，项目数据保存在同目录的 JSON 文件中，支持任务列表、Kanban、Gantt、里程碑、依赖关系与进度追踪。
 
-> 当前处于预研完成、待实现阶段；数据方案已调整为 HTML + 同目录 YAML。
+> 当前处于预研完成、待实现阶段；数据方案为 HTML + 同目录 JSON，支持 CSV / Excel 导出。
 
 ## 目标
 
@@ -10,9 +10,10 @@
 - 任务列表、Kanban、Gantt 三种视图共享同一份数据
 - 里程碑、依赖关系与完成进度
 - HTML 应用运行时零网络请求
-- 同目录 YAML 数据文件，便于人类和 Agent 编辑
+- 同目录 JSON 数据文件，便于人类和 Agent 编辑
 - 人类与 Agent 都可安全修改结构化数据
-- Chromium 授权写回 YAML，其他浏览器下载新副本
+- Chromium 授权写回 JSON，其他浏览器下载新副本
+- 导出 CSV 与 Excel `.xlsx`
 
 ## 技术方向
 
@@ -23,14 +24,15 @@
 - 任务列表：原生 HTML table/tree
 - 校验：Zod / Zod Mini
 - 构建：TypeScript + Vite + vite-plugin-singlefile
-- YAML 解析：`yaml`（优先）或 `js-yaml`
-- 唯一数据源：同目录 `project-data.yaml`
+- JSON 解析：浏览器原生 `JSON.parse`
+- 唯一数据源：同目录 `project-data.json`
+- 导出：CSV + Excel `.xlsx`
 
 详细论证见 [研究文档](./docs/README.md)。
 
 ## 快速开始
 
-应用实现后，双击 HTML，选择同目录的 `project-data.yaml` 即可开始；无需安装依赖或启动服务。
+应用实现后，双击 HTML，选择同目录的 `project-data.json` 即可开始；无需安装依赖或启动服务。
 
 浏览器不会自动读取同目录文件。首次需要选择一次数据文件；Chromium 可保存文件句柄，之后通常只需点击重新授权（也可在提示中选择“每次访问都允许”）。若要求完全零点击，需要本地 helper（见 [离线保存与导出](./docs/offline-save.md)）。
 
@@ -39,15 +41,15 @@
 ```text
 .
 ├── README.md
-├── docs/          # 预研、架构、数据模型与 MVP 蓝图
+├── docs/          # 预研、架构、数据模型、导出与 MVP 蓝图
 └── .gitignore
 ```
 
 ## 开发约定
 
 - 源码可使用 TypeScript / Vite，但构建产物必须只有一个 HTML 应用；数据文件单独分发
-- 数据只保存在同目录 YAML 中，不以 `localStorage` 作为项目数据源
-- 浏览器只能通过用户选择/授权访问 YAML，不能静默发现同目录文件
+- 数据只保存在同目录 JSON 中，不以 `localStorage` 作为项目数据源
+- 浏览器只能通过用户选择/授权访问 JSON，不能静默发现同目录文件
 - 视图由统一 `ProjectStore` 派生，组件内部状态不得写回项目数据
 - 保存前必须通过结构和依赖图校验
 - 优先保证键盘操作、移动端布局和深色模式
@@ -55,6 +57,7 @@
 ## 状态
 
 - [x] 初始化仓库
-- [x] 完成完全离线 HTML + YAML 方案预研
+- [x] 完成完全离线 HTML + JSON 方案预研
 - [x] 完成组件选型与 MVP 蓝图
-- [ ] 实现 HTML + YAML 应用
+- [ ] 实现 HTML + JSON 应用
+- [ ] 实现 CSV / Excel 导出

@@ -7,7 +7,7 @@
 如何做出一个**完全离线、双击即可运行**的 HTML 项目管理工具，同时满足：
 
 - 任务列表、Todo/Kanban、Gantt、里程碑、依赖关系和进度状态；
-- 应用是一个 HTML 文件，项目数据保存在同目录的 YAML 文件中；
+- 应用是一个 HTML 文件，项目数据保存在同目录的 JSON 文件中；
 - 人类可以直接编辑，Agent 可以安全地修改结构化数据；
 - 不依赖 CDN、Server、安装包或运行时网络请求。
 
@@ -22,8 +22,9 @@
 | 任务列表 | MVP 使用原生 HTML table/tree |
 | 数据校验 | Zod 或 Zod Mini |
 | 开发与构建 | TypeScript + Vite + vite-plugin-singlefile |
-| 唯一持久化数据 | 同目录 `project-data.yaml` |
-| YAML 解析 | `yaml`（优先）或 `js-yaml` |
+| 唯一持久化数据 | 同目录 `project-data.json` |
+| JSON 解析 | 浏览器原生 `JSON.parse` |
+| 导出 | CSV + Excel `.xlsx` |
 
 推荐理由：
 
@@ -31,18 +32,18 @@
 - Kanban 只引入拖拽能力，视觉与数据绑定保持可控；
 - 任务树先用原生实现，避免过早引入第二个大型 Grid；
 - 三个视图共享同一个 `ProjectStore`，不各自维护任务副本；
-- canonical YAML 与视图 adapter 分离，便于人类和 Agent 修改；
+- canonical JSON 与视图 adapter 分离，便于人类和 Agent 修改；
 - HTML 不再修改自身，降低保存风险。
 
 ## 三条必须提前接受的边界
 
-1. **HTML 应用与 YAML 数据是两个文件。** 源码仍可使用 TypeScript、Vite 和 npm 依赖；构建产物是一个 HTML 应用，数据是同目录的 `project-data.yaml`。
-2. **浏览器不会自动获得同目录文件权限。** Chromium 中需要用户选择一次 YAML 文件或文件夹，之后才能读取和写回；新会话通常需要重新连接/授权。Firefox/Safari 用文件输入读取、下载新 YAML 保存。
-3. **组件状态不是项目数据。** DHTMLX 的 `data`/`links`、Kanban 的卡片状态、任务表格的行数据都只能是 adapter 格式，不能写回 canonical YAML。
+1. **HTML 应用与 JSON 数据是两个文件。** 源码仍可使用 TypeScript、Vite 和 npm 依赖；构建产物是一个 HTML 应用，数据是同目录的 `project-data.json`。
+2. **浏览器不会自动获得同目录文件权限。** Chromium 中需要用户选择一次 JSON 文件或文件夹，之后才能读取和写回；新会话通常需要重新连接/授权。Firefox/Safari 用文件输入读取、下载新 JSON 保存。
+3. **组件状态不是项目数据。** DHTMLX 的 `data`/`links`、Kanban 的卡片状态、任务表格的行数据都只能是 adapter 格式，不能写回 canonical JSON。
 
-> 方案调整原因：浏览器不能安全地静默重写自身 HTML；同目录 YAML 可以承载人类/Agent 编辑，也避免应用修改自身代码。代价是“单文件分发”变成“HTML + YAML 两个文件”。
+> 方案调整原因：浏览器不能安全地静默重写自身 HTML；同目录 JSON 可以承载人类/Agent 编辑，也避免应用修改自身代码。代价是“单文件分发”变成“HTML + JSON 两个文件”。
 
-如果需要**自动发现同目录文件并静默读写**，纯浏览器方案不成立；应改为本地辅助进程（推荐 Go + 内嵌 HTML），见 [离线保存与导出 §16](./offline-save.md#16-若静默读写是硬需求本地辅助进程)。在这种模式下，canonical 数据推荐改用 JSON。
+如果需要**自动发现同目录文件并静默读写**，纯浏览器方案不成立；应改为本地辅助进程（推荐 Go + 内嵌 HTML），见 [离线保存与导出 §16](./offline-save.md#16-若静默读写是硬需求本地辅助进程)。
 
 如果接受**每次访问单独授权**，Chromium 纯浏览器可以做到“首次选择一次，后续只点击授权、不重新选文件”，见 [离线保存与导出 §4.3](./offline-save.md#43-每次访问只授权不重新选文件)。这仍不是零点击，也不适用于 Firefox/Safari 的写回。
 
@@ -50,9 +51,10 @@
 
 | 文档 | 内容 |
 | --- | --- |
-| [架构与选型](./architecture.md) | 目标、需求判定、五套组合、HTML + YAML 运行架构、ProjectStore、构建约束 |
-| [数据模型与校验](./data-model.md) | canonical YAML、TypeScript 接口、图校验、加载顺序、Agent 编辑协议 |
-| [离线保存与导出](./offline-save.md) | 同目录权限、File System Access API、YAML 读写、下载回退、冲突检测 |
+| [架构与选型](./architecture.md) | 目标、需求判定、五套组合、HTML + JSON 运行架构、ProjectStore、构建约束 |
+| [数据模型与校验](./data-model.md) | canonical JSON、TypeScript 接口、图校验、加载顺序、Agent 编辑协议 |
+| [离线保存与导出](./offline-save.md) | 同目录权限、File System Access API、JSON 读写、下载回退、冲突检测 |
+| [CSV / Excel 导出](./export-formats.md) | CSV 列定义、XLSX 工作簿、公式注入、验收清单 |
 | [MVP 蓝图](./mvp-plan.md) | 第一阶段范围、第二阶段范围、非目标、实施顺序、验收标准、风险 |
 | [参考资料](./references.md) | 预研涉及的官方文档与核验提醒 |
 
@@ -60,9 +62,10 @@
 
 先做一个纵向 PoC，而不是直接铺开三个视图：
 
-1. 准备 `project-manager.html` 与 `project-data.yaml`，放入 3 个示例任务；
-2. 用文件选择器读取 YAML，完成解析、schema 校验和依赖图校验；
+1. 准备 `project-manager.html` 与 `project-data.json`，放入 3 个示例任务；
+2. 用文件选择器读取 JSON，完成解析、schema 校验和依赖图校验；
 3. 用同一个 Store 渲染任务列表与 Kanban；
 4. 接入 Gantt，确认里程碑与依赖能正确显示；
-5. 在断网状态下用 `file://` 打开，选择 YAML，完成新增、拖动、保存和重新打开验证。
+5. 在断网状态下用 `file://` 打开，选择 JSON，完成新增、拖动、保存和重新打开验证。
+6. 导出 CSV 和 `.xlsx`，检查中文、依赖、换行和公式注入。
 
