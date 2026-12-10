@@ -1,0 +1,342 @@
+/*
+ * Palette tokens.
+ *
+ * Semantic rules:
+ * - status-* is the fill for Gantt bars and the status badge family.
+ * - type-summary / type-milestone describe task types, not workflow state.
+ * - priority-* is a badge-only heat scale.
+ */
+
+:root {
+  color-scheme: light;
+  --palette-ocean-a: #2563eb;
+  --palette-ocean-b: #475569;
+  --palette-forest-a: #0f766e;
+  --palette-forest-b: #3f3f46;
+  --palette-sunset-a: #c2410c;
+  --palette-sunset-b: #6d28d9;
+}
+
+:root,
+:root[data-palette="ocean"] {
+  --bg: #f4f6f9;
+  --bg-soft: #eef1f6;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #f1f4f9;
+  --text: #172033;
+  --text-soft: #485268;
+  --muted: #6b7488;
+  --border: #dfe4ec;
+  --border-strong: #cbd3e1;
+
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: #e8efff;
+
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --success: #15803d;
+  --success-soft: #ecfdf3;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+
+  --status-todo: #64748b;
+  --status-todo-ink: #475569;
+  --status-todo-soft: #f1f5f9;
+  --status-doing: #2563eb;
+  --status-doing-ink: #1d4ed8;
+  --status-doing-soft: #e8efff;
+  --status-blocked: #dc2626;
+  --status-blocked-ink: #b91c1c;
+  --status-blocked-soft: #fef2f2;
+  --status-done: #15803d;
+  --status-done-ink: #15803d;
+  --status-done-soft: #ecfdf3;
+
+  --type-summary: #475569;
+  --type-summary-ink: #334155;
+  --type-summary-soft: #e2e8f0;
+  --type-milestone: #b45309;
+  --type-milestone-ink: #92400e;
+  --type-milestone-soft: #fef3c7;
+
+  --priority-p0: #dc2626;
+  --priority-p0-soft: #fef2f2;
+  --priority-p1: #b45309;
+  --priority-p1-soft: #fffbeb;
+  --priority-p2: #475569;
+  --priority-p2-soft: #f1f5f9;
+  --priority-p3: #64748b;
+  --priority-p3-soft: #f8fafc;
+}
+
+:root[data-palette="forest"] {
+  --bg: #f4f7f4;
+  --bg-soft: #edf3ee;
+  --surface: #ffffff;
+  --surface-2: #f7faf7;
+  --surface-3: #edf2ee;
+  --text: #17201b;
+  --text-soft: #44534a;
+  --muted: #68786d;
+  --border: #dbe5de;
+  --border-strong: #c8d6cc;
+
+  --accent: #0f766e;
+  --accent-strong: #115e59;
+  --accent-soft: #ccfbf1;
+
+  --danger: #be123c;
+  --danger-soft: #fff1f2;
+  --success: #15803d;
+  --success-soft: #ecfdf3;
+  --warning: #a16207;
+  --warning-soft: #fefce8;
+
+  --status-todo: #78716c;
+  --status-todo-ink: #57534e;
+  --status-todo-soft: #f5f5f4;
+  --status-doing: #0f766e;
+  --status-doing-ink: #0f766e;
+  --status-doing-soft: #ccfbf1;
+  --status-blocked: #be123c;
+  --status-blocked-ink: #9f1239;
+  --status-blocked-soft: #fff1f2;
+  --status-done: #15803d;
+  --status-done-ink: #166534;
+  --status-done-soft: #ecfdf3;
+
+  --type-summary: #3f3f46;
+  --type-summary-ink: #27272a;
+  --type-summary-soft: #e4e4e7;
+  --type-milestone: #a16207;
+  --type-milestone-ink: #854d0e;
+  --type-milestone-soft: #fef9c3;
+
+  --priority-p0: #be123c;
+  --priority-p0-soft: #fff1f2;
+  --priority-p1: #a16207;
+  --priority-p1-soft: #fefce8;
+  --priority-p2: #57534e;
+  --priority-p2-soft: #f5f5f4;
+  --priority-p3: #78716c;
+  --priority-p3-soft: #fafaf9;
+}
+
+:root[data-palette="sunset"] {
+  --bg: #faf6f2;
+  --bg-soft: #f5ece4;
+  --surface: #fffdfb;
+  --surface-2: #fbf7f3;
+  --surface-3: #f4ece5;
+  --text: #241a15;
+  --text-soft: #5c4a40;
+  --muted: #8a7569;
+  --border: #eadcd2;
+  --border-strong: #dcc8ba;
+
+  --accent: #c2410c;
+  --accent-strong: #9a3412;
+  --accent-soft: #ffedd5;
+
+  --danger: #be123c;
+  --danger-soft: #fff1f2;
+  --success: #4d7c0f;
+  --success-soft: #f7fee7;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+
+  --status-todo: #78716c;
+  --status-todo-ink: #57534e;
+  --status-todo-soft: #f5f5f4;
+  --status-doing: #b45309;
+  --status-doing-ink: #92400e;
+  --status-doing-soft: #fffbeb;
+  --status-blocked: #be123c;
+  --status-blocked-ink: #9f1239;
+  --status-blocked-soft: #fff1f2;
+  --status-done: #4d7c0f;
+  --status-done-ink: #3f6212;
+  --status-done-soft: #f7fee7;
+
+  --type-summary: #57534e;
+  --type-summary-ink: #44403c;
+  --type-summary-soft: #e7e5e4;
+  --type-milestone: #6d28d9;
+  --type-milestone-ink: #5b21b6;
+  --type-milestone-soft: #ede9fe;
+
+  --priority-p0: #be123c;
+  --priority-p0-soft: #fff1f2;
+  --priority-p1: #b45309;
+  --priority-p1-soft: #fffbeb;
+  --priority-p2: #57534e;
+  --priority-p2-soft: #f5f5f4;
+  --priority-p3: #78716c;
+  --priority-p3-soft: #fafaf9;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"]:not([data-palette]),
+:root[data-palette="ocean"][data-theme="dark"] {
+  --bg: #0d1117;
+  --bg-soft: #111826;
+  --surface: #161d2a;
+  --surface-2: #1a2231;
+  --surface-3: #202a3b;
+  --text: #edf1f8;
+  --text-soft: #c3cbda;
+  --muted: #8e99ad;
+  --border: #2a3446;
+  --border-strong: #3b4860;
+
+  --accent: #5b8cff;
+  --accent-strong: #7aa2ff;
+  --accent-soft: #1b2b4d;
+
+  --danger: #f87171;
+  --danger-soft: #35181b;
+  --success: #4ade80;
+  --success-soft: #13291d;
+  --warning: #fbbf24;
+  --warning-soft: #322713;
+
+  --status-todo: #64748b;
+  --status-todo-ink: #cbd5e1;
+  --status-todo-soft: #1e293b;
+  --status-doing: #1d4ed8;
+  --status-doing-ink: #93c5fd;
+  --status-doing-soft: #1b2b4d;
+  --status-blocked: #b91c1c;
+  --status-blocked-ink: #fca5a5;
+  --status-blocked-soft: #35181b;
+  --status-done: #15803d;
+  --status-done-ink: #86efac;
+  --status-done-soft: #13291d;
+
+  --type-summary: #64748b;
+  --type-summary-ink: #cbd5e1;
+  --type-summary-soft: #334155;
+  --type-milestone: #b45309;
+  --type-milestone-ink: #fcd34d;
+  --type-milestone-soft: #3a2a12;
+
+  --priority-p0: #f87171;
+  --priority-p0-soft: #35181b;
+  --priority-p1: #fbbf24;
+  --priority-p1-soft: #322713;
+  --priority-p2: #94a3b8;
+  --priority-p2-soft: #1e293b;
+  --priority-p3: #64748b;
+  --priority-p3-soft: #111827;
+}
+
+:root[data-palette="forest"][data-theme="dark"] {
+  --bg: #0c1210;
+  --bg-soft: #111a16;
+  --surface: #151f1a;
+  --surface-2: #19251f;
+  --surface-3: #1f2e27;
+  --text: #edf5f0;
+  --text-soft: #c2d1c8;
+  --muted: #8ca095;
+  --border: #2a3a31;
+  --border-strong: #3b5044;
+
+  --accent: #5eead4;
+  --accent-strong: #99f6e4;
+  --accent-soft: #134e4a;
+
+  --danger: #fb7185;
+  --danger-soft: #3b121d;
+  --success: #4ade80;
+  --success-soft: #13291d;
+  --warning: #fbbf24;
+  --warning-soft: #322713;
+
+  --status-todo: #78716c;
+  --status-todo-ink: #d6d3d1;
+  --status-todo-soft: #292524;
+  --status-doing: #0f766e;
+  --status-doing-ink: #5eead4;
+  --status-doing-soft: #134e4a;
+  --status-blocked: #9f1239;
+  --status-blocked-ink: #fda4af;
+  --status-blocked-soft: #3b121d;
+  --status-done: #15803d;
+  --status-done-ink: #86efac;
+  --status-done-soft: #13291d;
+
+  --type-summary: #52525b;
+  --type-summary-ink: #d4d4d8;
+  --type-summary-soft: #27272a;
+  --type-milestone: #a16207;
+  --type-milestone-ink: #fde68a;
+  --type-milestone-soft: #3a2a12;
+
+  --priority-p0: #fda4af;
+  --priority-p0-soft: #3b121d;
+  --priority-p1: #fde68a;
+  --priority-p1-soft: #322713;
+  --priority-p2: #d6d3d1;
+  --priority-p2-soft: #292524;
+  --priority-p3: #a8a29e;
+  --priority-p3-soft: #1c1917;
+}
+
+:root[data-palette="sunset"][data-theme="dark"] {
+  --bg: #130e0b;
+  --bg-soft: #1a1310;
+  --surface: #211814;
+  --surface-2: #281d18;
+  --surface-3: #31241e;
+  --text: #f7ede6;
+  --text-soft: #d6c4b8;
+  --muted: #a18a7d;
+  --border: #3b2c24;
+  --border-strong: #503c31;
+
+  --accent: #fb923c;
+  --accent-strong: #fdba74;
+  --accent-soft: #431407;
+
+  --danger: #fb7185;
+  --danger-soft: #3b121d;
+  --success: #a3e635;
+  --success-soft: #26330f;
+  --warning: #fbbf24;
+  --warning-soft: #3a2a12;
+
+  --status-todo: #78716c;
+  --status-todo-ink: #d6d3d1;
+  --status-todo-soft: #292524;
+  --status-doing: #b45309;
+  --status-doing-ink: #fcd34d;
+  --status-doing-soft: #3a2a12;
+  --status-blocked: #9f1239;
+  --status-blocked-ink: #fda4af;
+  --status-blocked-soft: #3b121d;
+  --status-done: #4d7c0f;
+  --status-done-ink: #bef264;
+  --status-done-soft: #26330f;
+
+  --type-summary: #57534e;
+  --type-summary-ink: #e7e5e4;
+  --type-summary-soft: #292524;
+  --type-milestone: #6d28d9;
+  --type-milestone-ink: #c4b5fd;
+  --type-milestone-soft: #2e1065;
+
+  --priority-p0: #fda4af;
+  --priority-p0-soft: #3b121d;
+  --priority-p1: #fcd34d;
+  --priority-p1-soft: #3a2a12;
+  --priority-p2: #d6d3d1;
+  --priority-p2-soft: #292524;
+  --priority-p3: #a8a29e;
+  --priority-p3-soft: #1c1917;
+}

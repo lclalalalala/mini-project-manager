@@ -29,10 +29,14 @@ import { resetListView, renderListView } from "./views/list";
 import { destroyBoardView, renderBoardView } from "./views/board";
 import { destroyGantt, renderGanttView } from "./views/gantt";
 import { escapeHtml, formValue, showToast } from "./ui";
+import "./theme.css";
 import "./styles.css";
 
 const PREF_VIEW = "mpm-view";
 const PREF_THEME = "mpm-theme";
+const PREF_PALETTE = "mpm-palette";
+
+type PaletteId = "ocean" | "forest" | "sunset";
 
 let store: ProjectStore | null = null;
 let fileHandle: FileSystemFileHandle | null = null;
@@ -56,6 +60,7 @@ void boot();
 async function boot(): Promise<void> {
   bindEvents();
   initTheme();
+  initPalette();
   setView(currentView, false);
   await restoreLastFile();
 }
@@ -114,6 +119,12 @@ function bindEvents(): void {
     toggleMenu();
   });
   byId("more-menu").addEventListener("click", (event) => {
+    const palette = (event.target as Element).closest<HTMLElement>("[data-menu-palette]")?.dataset.menuPalette;
+    if (palette === "ocean" || palette === "forest" || palette === "sunset") {
+      setPalette(palette);
+      closeMenu();
+      return;
+    }
     const action = (event.target as Element).closest<HTMLElement>("[data-menu-action]")?.dataset.menuAction;
     if (!action) return;
     closeMenu();
@@ -1179,6 +1190,24 @@ function toggleTheme(): void {
   if (currentView === "gantt" && store) renderView();
 }
 
+function initPalette(): void {
+  applyPalette(readPalettePreference(), false);
+}
+
+function setPalette(palette: PaletteId): void {
+  applyPalette(palette, true);
+}
+
+function applyPalette(palette: PaletteId, persist: boolean): void {
+  document.documentElement.dataset.palette = palette;
+  if (persist) writePref(PREF_PALETTE, palette);
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-menu-palette]")) {
+    const active = button.dataset.menuPalette === palette;
+    button.setAttribute("aria-checked", String(active));
+    button.classList.toggle("is-active", active);
+  }
+}
+
 function applyTheme(theme: "light" | "dark"): void {
   document.documentElement.dataset.theme = theme;
   const button = byId("theme-button");
@@ -1209,6 +1238,11 @@ function documentTitle(projectTitle: string): void {
 function readViewPreference(): ViewId {
   const saved = readPref(PREF_VIEW);
   return saved === "board" || saved === "gantt" || saved === "list" ? saved : "list";
+}
+
+function readPalettePreference(): PaletteId {
+  const saved = readPref(PREF_PALETTE);
+  return saved === "forest" || saved === "sunset" || saved === "ocean" ? saved : "ocean";
 }
 
 function readPref(key: string): string | null {
