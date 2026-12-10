@@ -36,6 +36,7 @@ await cp(sourceDir, publishedDir, { recursive: true, force: true });
 
 const packageJson = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const html = await readFile(join(publishedDir, "assets", "project-manager.html"));
+const validator = await readFile(join(publishedDir, "scripts", "validate-project.mjs"));
 let sourceCommit = null;
 try {
   sourceCommit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
@@ -50,7 +51,10 @@ const manifest = {
   sourceCommit,
   html: "assets/project-manager.html",
   htmlBytes: html.length,
-  htmlSha256: sha256(html)
+  htmlSha256: sha256(html),
+  validator: "scripts/validate-project.mjs",
+  validatorBytes: validator.length,
+  validatorSha256: sha256(validator)
 };
 await writeFile(join(publishedDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
 
@@ -66,6 +70,8 @@ console.log(JSON.stringify({
   zip: zipPath,
   htmlBytes: html.length,
   htmlSha256: manifest.htmlSha256,
+  validatorBytes: validator.length,
+  validatorSha256: manifest.validatorSha256,
   zipBytes: zip.length,
   zipSha256: sha256(zip)
 }, null, 2));

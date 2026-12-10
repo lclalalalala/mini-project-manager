@@ -171,10 +171,13 @@ Change `order` values among siblings only. Reuse gaps of 10.
 
 ## Validation output
 
-`validate-project.mjs` checks structure, IDs, dates, parent links, dependency
-links, duplicate dependencies, and parent/dependency cycles.
+`validate-project.mjs` is a standalone Node build of the same validation
+pipeline used by the HTML panel. It checks structure, IDs, dates, parent links,
+dependency links, duplicate dependencies, and parent/dependency cycles.
 
 Exit code `0` means valid. Exit code `1` means errors must be fixed.
+Warnings describe values the browser normalizes, such as summary date fields or
+a `durationDays` that does not match the inclusive date range.
 
 ## References
 

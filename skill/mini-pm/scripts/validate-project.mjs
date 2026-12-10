@@ -1,315 +1,408 @@
 #!/usr/bin/env node
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
-
-const TASK_TYPES = new Set(["task", "summary", "milestone"]);
-const STATUSES = new Set(["todo", "doing", "blocked", "done"]);
-const PRIORITIES = new Set(["P0", "P1", "P2", "P3"]);
-const DEPENDENCY_TYPES = new Set(["FS", "SS", "FF", "SF"]);
-const LAG_UNITS = new Set(["calendar", "working"]);
-
-const args = process.argv.slice(2);
-const jsonMode = args.includes("--json");
-const quiet = args.includes("--quiet");
-const file = args.find((arg) => !arg.startsWith("-"));
-
-if (!file) {
-  console.error("Usage: node scripts/validate-project.mjs <project-data.json> [--json] [--quiet]");
-  process.exit(1);
+// Generated from src/cli/validate-project.ts and src/model/validate-document.ts.
+// Do not edit by hand. Run `npm run validator:build` instead.
+import { readFile as e } from "node:fs/promises";
+import { resolve as t } from "node:path";
+import { z as n } from "zod";
+// src/model/date.ts
+var r = 864e5;
+function i(e) {
+	if (!e || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return null;
+	let [t, n, r] = e.split("-").map(Number), i = new Date(t, n - 1, r);
+	return i.getFullYear() !== t || i.getMonth() !== n - 1 || i.getDate() !== r ? null : i;
 }
-
-const errors = [];
-const warnings = [];
-
+function a(e) {
+	return `${e.getFullYear()}-${String(e.getMonth() + 1).padStart(2, "0")}-${String(e.getDate()).padStart(2, "0")}`;
+}
+function o(e, t) {
+	let n = i(e);
+	return n ? (n.setDate(n.getDate() + t), a(n)) : e;
+}
+function s(e, t) {
+	return o(e, Math.max(1, Math.trunc(t)) - 1);
+}
+function c(e, t) {
+	let n = i(e), a = i(t);
+	return !n || !a ? 0 : Math.round((l(a) - l(n)) / r) + 1;
+}
+function l(e) {
+	return Date.UTC(e.getFullYear(), e.getMonth(), e.getDate());
+}
+// src/types.ts
+var u = [
+	"todo",
+	"doing",
+	"blocked",
+	"done"
+], d = [
+	"task",
+	"summary",
+	"milestone"
+], f = [
+	"FS",
+	"SS",
+	"FF",
+	"SF"
+], p = ["calendar", "working"], m = [
+	"P0",
+	"P1",
+	"P2",
+	"P3"
+];
+// src/model/graph.ts
+function h(e) {
+	let t = [], n = /* @__PURE__ */ new Map(), r = /* @__PURE__ */ new Set();
+	for (let i of e.tasks) n.has(i.id) && t.push({
+		code: "duplicate-id",
+		taskId: i.id,
+		message: `任务 ID 重复：${i.id}`
+	}), n.set(i.id, i), i.key && (r.has(i.key) && t.push({
+		code: "duplicate-key",
+		taskId: i.id,
+		message: `任务 key 重复：${i.key}`
+	}), r.add(i.key)), i.title.trim() || t.push({
+		code: "empty-title",
+		taskId: i.id,
+		message: `任务 ${i.id} 缺少标题`
+	}), u.includes(i.status) || t.push({
+		code: "status",
+		taskId: i.id,
+		message: `任务 ${i.id} 的状态无效`
+	}), d.includes(i.type) || t.push({
+		code: "type",
+		taskId: i.id,
+		message: `任务 ${i.id} 的类型无效`
+	}), i.priority && !m.includes(i.priority) && t.push({
+		code: "priority",
+		taskId: i.id,
+		message: `任务 ${i.id} 的优先级无效`
+	}), i.assignee && i.assignee.length > 80 && t.push({
+		code: "assignee",
+		taskId: i.id,
+		message: `任务 ${i.id} 的负责人名称过长`
+	}), g(i, t);
+	for (let r of e.tasks) {
+		if (r.parentId !== null) {
+			let e = n.get(r.parentId);
+			e ? e.id === r.id && t.push({
+				code: "self-parent",
+				taskId: r.id,
+				message: `任务 ${r.title} 不能以自身为父任务`
+			}) : t.push({
+				code: "missing-parent",
+				taskId: r.id,
+				message: `任务 ${r.title} 的父任务不存在`
+			});
+		}
+		for (let e of r.dependsOn) {
+			let i = n.get(e.taskId);
+			i ? i.id === r.id && t.push({
+				code: "self-dependency",
+				taskId: r.id,
+				message: `任务 ${r.title} 不能依赖自身`
+			}) : t.push({
+				code: "missing-dependency",
+				taskId: r.id,
+				message: `任务 ${r.title} 依赖的任务不存在：${e.taskId}`
+			}), f.includes(e.type) || t.push({
+				code: "dependency-type",
+				taskId: r.id,
+				message: `任务 ${r.title} 的依赖类型无效`
+			}), e.lagUnit && !p.includes(e.lagUnit) && t.push({
+				code: "lag-unit",
+				taskId: r.id,
+				message: `任务 ${r.title} 的 lag 单位无效`
+			}), e.lagDays !== void 0 && !Number.isFinite(e.lagDays) && t.push({
+				code: "lag-days",
+				taskId: r.id,
+				message: `任务 ${r.title} 的 lagDays 无效`
+			});
+		}
+		let e = /* @__PURE__ */ new Set();
+		for (let n of r.dependsOn) {
+			let i = `${n.taskId}:${n.type}`;
+			e.has(i) && t.push({
+				code: "duplicate-dependency",
+				taskId: r.id,
+				message: `任务 ${r.title} 存在重复依赖：${i}`
+			}), e.add(i);
+		}
+	}
+	return _(e, n, t), v(e, n, t), t;
+}
+function g(e, t) {
+	e.type !== "summary" && (e.start || t.push({
+		code: "missing-start",
+		taskId: e.id,
+		message: `任务 ${e.title} 缺少开始日期`
+	}), e.type === "task" && !e.end && !e.durationDays && t.push({
+		code: "missing-end",
+		taskId: e.id,
+		message: `任务 ${e.title} 缺少结束日期或工期`
+	})), e.start && !i(e.start) && t.push({
+		code: "invalid-start",
+		taskId: e.id,
+		message: `任务 ${e.title} 的开始日期无效`
+	}), e.end && !i(e.end) && t.push({
+		code: "invalid-end",
+		taskId: e.id,
+		message: `任务 ${e.title} 的结束日期无效`
+	}), e.start && e.end && i(e.start) && i(e.end) && (c(e.start, e.end) < 1 && t.push({
+		code: "date-range",
+		taskId: e.id,
+		message: `任务 ${e.title} 的结束日期早于开始日期`
+	}), e.type === "milestone" && e.start !== e.end && t.push({
+		code: "milestone-range",
+		taskId: e.id,
+		message: `里程碑 ${e.title} 的结束日期必须等于开始日期`
+	})), e.type === "milestone" && e.start && !e.end && t.push({
+		code: "milestone-end",
+		taskId: e.id,
+		message: `里程碑 ${e.title} 缺少结束日期`
+	}), e.durationDays !== void 0 && (!Number.isFinite(e.durationDays) || e.durationDays < 1) && t.push({
+		code: "duration",
+		taskId: e.id,
+		message: `任务 ${e.title} 的工期必须至少为 1 天`
+	});
+}
+function _(e, t, n) {
+	let r = /* @__PURE__ */ new Map(), i = (e) => {
+		if (r.get(e) === "visiting") return !0;
+		if (r.get(e) === "done") return !1;
+		r.set(e, "visiting");
+		let n = t.get(e);
+		return n?.parentId && i(n.parentId) ? !0 : (r.set(e, "done"), !1);
+	};
+	for (let t of e.tasks) if (i(t.id)) {
+		n.push({
+			code: "parent-cycle",
+			taskId: t.id,
+			message: `任务 ${t.title} 的父级关系形成循环`
+		});
+		break;
+	}
+}
+function v(e, t, n) {
+	let r = /* @__PURE__ */ new Map(), i = !1, a = (e) => {
+		if (r.get(e) === "visiting") return !0;
+		if (r.get(e) === "done") return !1;
+		r.set(e, "visiting");
+		let n = t.get(e);
+		for (let e of n?.dependsOn ?? []) if (a(e.taskId)) return !0;
+		return r.set(e, "done"), !1;
+	};
+	for (let t of e.tasks) a(t.id) && !i && (i = !0, n.push({
+		code: "dependency-cycle",
+		taskId: t.id,
+		message: `任务 ${t.title} 的依赖关系形成循环`
+	}));
+}
+// src/model/summary.ts
+function y(e) {
+	if (e.type === "milestone") return 1;
+	if (e.durationDays && e.durationDays > 0) return e.durationDays;
+	if (e.start && e.end) {
+		let t = c(e.start, e.end);
+		return t > 0 ? t : 1;
+	}
+	return 1;
+}
+function b(e) {
+	let t = /* @__PURE__ */ new Map();
+	for (let n of e.tasks) {
+		if (!n.parentId) continue;
+		let e = t.get(n.parentId) ?? [];
+		e.push(n), t.set(n.parentId, e);
+	}
+	let n = /* @__PURE__ */ new Set(), r = /* @__PURE__ */ new Set(), i = (e) => {
+		if (e.type !== "summary" || r.has(e.id)) return {
+			start: e.start,
+			end: e.end,
+			progress: e.progress,
+			weight: y(e)
+		};
+		if (n.has(e.id)) return {
+			progress: e.progress,
+			weight: 1
+		};
+		n.add(e.id);
+		let a = t.get(e.id) ?? [], o, s, c = 0, l = 0;
+		for (let e of a) {
+			let t = i(e);
+			t.start && (!o || t.start < o) && (o = t.start), t.end && (!s || t.end > s) && (s = t.end), t.weight > 0 && (c += t.progress * t.weight, l += t.weight);
+		}
+		return n.delete(e.id), r.add(e.id), e.start = o, e.end = s, e.progress = l > 0 ? Math.round(c / l) : 0, delete e.durationDays, {
+			start: o,
+			end: s,
+			progress: e.progress,
+			weight: y(e)
+		};
+	};
+	for (let t of e.tasks) t.type !== "summary" && t.parentId || i(t);
+	for (let t of e.tasks) t.type === "summary" && !r.has(t.id) && i(t);
+}
+// src/model/normalize.ts
+function x(e) {
+	let t = structuredClone(e);
+	for (let e of t.tasks) if (e.title = e.title.trim(), e.assignee = e.assignee?.trim() || void 0, e.tags = e.tags?.map((e) => e.trim()).filter(Boolean), e.type !== "summary") {
+		if (e.type === "milestone" && e.start) e.end = e.start, e.durationDays = 1;
+		else if (e.start && e.end) {
+			let t = c(e.start, e.end);
+			t > 0 && (e.durationDays = t);
+		} else e.start && e.durationDays && (e.end = s(e.start, e.durationDays));
+	}
+	return b(t), t;
+}
+// src/model/validation.ts
+function S(e) {
+	return e.issues.map((e) => ({
+		code: "schema",
+		message: `${e.path.length ? e.path.join(".") + "：" : ""}${e.message}`
+	}));
+}
+// src/model/validate-document.ts
+var C = n.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), w = n.object({
+	taskId: n.string().min(1),
+	type: n.enum([
+		"FS",
+		"SS",
+		"FF",
+		"SF"
+	]),
+	lagDays: n.number().finite().optional(),
+	lagUnit: n.enum(["calendar", "working"]).optional()
+}).passthrough(), T = n.object({
+	id: n.string().min(1),
+	key: n.string().optional(),
+	title: n.string(),
+	type: n.enum([
+		"task",
+		"summary",
+		"milestone"
+	]),
+	parentId: n.string().nullable(),
+	order: n.number().finite(),
+	status: n.enum([
+		"todo",
+		"doing",
+		"blocked",
+		"done"
+	]),
+	progress: n.number().int().min(0).max(100),
+	start: C.optional(),
+	end: C.optional(),
+	durationDays: n.number().int().min(1).optional(),
+	dependsOn: n.array(w),
+	priority: n.enum([
+		"P0",
+		"P1",
+		"P2",
+		"P3"
+	]).optional(),
+	assignee: n.string().max(80).optional(),
+	notes: n.string().optional(),
+	tags: n.array(n.string()).optional()
+}).passthrough(), E = n.object({
+	id: n.string().min(1),
+	title: n.string().min(1),
+	timezone: n.string().min(1)
+}).passthrough(), D = n.object({
+	schemaVersion: n.literal("1.0.0"),
+	revision: n.number().int().min(0),
+	updatedAt: n.string().min(1),
+	project: E,
+	tasks: n.array(T),
+	extensions: n.record(n.string(), n.unknown()).optional()
+}).passthrough();
+function O(e) {
+	let t = [], n = [];
+	A(e, n), k(e, t);
+	let r = D.safeParse(e);
+	if (!r.success) return t.push(...S(r.error)), {
+		ok: !1,
+		errors: t,
+		warnings: n
+	};
+	let i = x(r.data);
+	return t.push(...h(i)), t.length ? {
+		ok: !1,
+		errors: t,
+		warnings: n
+	} : {
+		ok: !0,
+		document: i,
+		errors: t,
+		warnings: n
+	};
+}
+function k(e, t) {
+	M(e) && typeof e.updatedAt == "string" && e.updatedAt.trim() && Number.isNaN(Date.parse(e.updatedAt)) && t.push({
+		code: "updated-at-format",
+		message: "updatedAt is not parseable as a date."
+	});
+}
+function A(e, t) {
+	M(e) && Array.isArray(e.tasks) && e.tasks.forEach((e, n) => {
+		if (!M(e)) return;
+		let r = `tasks[${n}]`, a = typeof e.id == "string" && e.id ? e.id : r;
+		if (e.type === "summary" && (e.start !== void 0 || e.end !== void 0 || e.durationDays !== void 0) && j(t, "summary-derived", `${r} has date fields; the browser recalculates summaries.`, a), e.type !== "summary" && typeof e.start == "string" && typeof e.end == "string" && i(e.start) && i(e.end) && typeof e.durationDays == "number") {
+			let n = c(e.start, e.end);
+			e.durationDays !== n && j(t, "duration-mismatch", `${r}.durationDays is ${e.durationDays}, but the date range is ${n} days.`, a);
+		}
+		e.type === "milestone" && typeof e.durationDays == "number" && e.durationDays !== 1 && j(t, "milestone-duration", `${r}.durationDays should be 1.`, a);
+	});
+}
+function j(e, t, n, r) {
+	e.push({
+		code: t,
+		message: n,
+		...r ? { taskId: r } : {}
+	});
+}
+function M(e) {
+	return !!e && typeof e == "object" && !Array.isArray(e);
+}
+// src/cli/validate-project.ts
+var N = process.argv.slice(2), P = N.includes("--json"), F = N.includes("--quiet"), I = N.find((e) => !e.startsWith("-"));
+I || (console.error("Usage: node scripts/validate-project.mjs <project-data.json> [--json] [--quiet]"), process.exit(1));
+var L = t(I), R = [], z = [];
 try {
-  const raw = await readFile(resolve(file), "utf8");
-  const document = JSON.parse(raw);
-  validateDocument(document);
-  report();
-} catch (error) {
-  const message = error instanceof SyntaxError ? `Invalid JSON: ${error.message}` : String(error?.message ?? error);
-  errors.push({ code: "read-error", message });
-  report();
+	let t = await e(L, "utf8"), n;
+	try {
+		n = JSON.parse(t);
+	} catch (e) {
+		let t = e instanceof SyntaxError ? `Invalid JSON: ${e.message}` : String(e);
+		R.push({
+			code: "read-error",
+			message: t
+		});
+	}
+	if (!R.length) {
+		let e = O(n);
+		R = e.errors, z = e.warnings;
+	}
+} catch (e) {
+	let t = e instanceof SyntaxError ? `Invalid JSON: ${e.message}` : String(e);
+	R.push({
+		code: "read-error",
+		message: t
+	});
 }
-
-function validateDocument(document) {
-  if (!isRecord(document)) {
-    error("document-type", "Document must be a JSON object.");
-    return;
-  }
-  if (document.schemaVersion !== "1.0.0") {
-    error("schema-version", 'schemaVersion must be "1.0.0".');
-  }
-  if (!Number.isInteger(document.revision) || document.revision < 0) {
-    error("revision", "revision must be a non-negative integer.");
-  }
-  if (typeof document.updatedAt !== "string" || !document.updatedAt.trim()) {
-    error("updated-at", "updatedAt must be a non-empty ISO timestamp.");
-  } else if (Number.isNaN(Date.parse(document.updatedAt))) {
-    error("updated-at-format", "updatedAt is not parseable as a date.");
-  }
-  if (document.extensions !== undefined && !isRecord(document.extensions)) {
-    error("extensions", "extensions must be an object when present.");
-  }
-
-  if (!isRecord(document.project)) {
-    error("project", "project must be an object.");
-  } else {
-    if (typeof document.project.id !== "string" || !document.project.id.trim()) {
-      error("project-id", "project.id must be a non-empty string.");
-    }
-    if (typeof document.project.title !== "string" || !document.project.title.trim()) {
-      error("project-title", "project.title must be a non-empty string.");
-    }
-    if (typeof document.project.timezone !== "string" || !document.project.timezone.trim()) {
-      error("project-timezone", "project.timezone must be a non-empty string.");
-    }
-  }
-
-  if (!Array.isArray(document.tasks)) {
-    error("tasks", "tasks must be an array.");
-    return;
-  }
-
-  const byId = new Map();
-  const keys = new Set();
-  document.tasks.forEach((task, index) => {
-    const at = `tasks[${index}]`;
-    if (!isRecord(task)) {
-      error("task-type", `${at} must be an object.`, at);
-      return;
-    }
-    if (typeof task.id !== "string" || !task.id.trim()) {
-      error("task-id", `${at}.id must be a non-empty string.`, at);
-    } else if (byId.has(task.id)) {
-      error("duplicate-id", `Duplicate task id: ${task.id}`, at);
-    } else {
-      byId.set(task.id, task);
-    }
-    if (task.key !== undefined) {
-      if (typeof task.key !== "string" || !task.key.trim()) {
-        error("task-key", `${at}.key must be a non-empty string.`, at);
-      } else if (keys.has(task.key)) {
-        error("duplicate-key", `Duplicate task key: ${task.key}`, at);
-      }
-      keys.add(task.key);
-    }
-    if (typeof task.title !== "string" || !task.title.trim()) {
-      error("task-title", `${at}.title must be a non-empty string.`, at);
-    }
-    if (!TASK_TYPES.has(task.type)) {
-      error("task-type-value", `${at}.type must be task, summary, or milestone.`, at);
-    }
-    if (task.parentId !== null && typeof task.parentId !== "string") {
-      error("parent-id", `${at}.parentId must be null or a string.`, at);
-    }
-    if (!Number.isFinite(task.order)) {
-      error("order", `${at}.order must be a finite number.`, at);
-    }
-    if (!STATUSES.has(task.status)) {
-      error("status", `${at}.status must be todo, doing, blocked, or done.`, at);
-    }
-    if (!Number.isInteger(task.progress) || task.progress < 0 || task.progress > 100) {
-      error("progress", `${at}.progress must be an integer from 0 to 100.`, at);
-    }
-    if (task.priority !== undefined && !PRIORITIES.has(task.priority)) {
-      error("priority", `${at}.priority must be P0, P1, P2, or P3.`, at);
-    }
-    if (task.assignee !== undefined && (typeof task.assignee !== "string" || task.assignee.length > 80)) {
-      error("assignee", `${at}.assignee must be a string of at most 80 characters.`, at);
-    }
-    if (task.tags !== undefined && (!Array.isArray(task.tags) || task.tags.some((tag) => typeof tag !== "string"))) {
-      error("tags", `${at}.tags must be an array of strings.`, at);
-    }
-    if (!Array.isArray(task.dependsOn)) {
-      error("depends-on", `${at}.dependsOn must be an array.`, at);
-    }
-
-    validateTaskDates(task, at);
-    validateDependencies(task, at);
-  });
-
-  for (const task of document.tasks) {
-    if (!isRecord(task) || typeof task.id !== "string") continue;
-    if (task.parentId !== null) {
-      if (!byId.has(task.parentId)) {
-        error("missing-parent", `Task ${task.id} references missing parent ${task.parentId}.`, task.id);
-      } else if (task.parentId === task.id) {
-        error("self-parent", `Task ${task.id} cannot be its own parent.`, task.id);
-      }
-    }
-    if (Array.isArray(task.dependsOn)) {
-      for (const dependency of task.dependsOn) {
-        if (!isRecord(dependency) || typeof dependency.taskId !== "string") continue;
-        if (!byId.has(dependency.taskId)) {
-          error("missing-dependency", `Task ${task.id} references missing dependency ${dependency.taskId}.`, task.id);
-        } else if (dependency.taskId === task.id) {
-          error("self-dependency", `Task ${task.id} cannot depend on itself.`, task.id);
-        }
-      }
-    }
-  }
-
-  detectParentCycles(document.tasks, byId);
-  detectDependencyCycles(document.tasks, byId);
+B();
+function B() {
+	let e = {
+		ok: R.length === 0,
+		file: L,
+		errors: R,
+		warnings: z
+	};
+	if (P) console.log(JSON.stringify(e, null, 2));
+	else if (!F || !e.ok) {
+		e.ok && console.log(`OK: ${e.file}`);
+		for (let e of z) console.log(`WARN [${e.code}] ${e.message}`);
+		for (let e of R) console.error(`ERROR [${e.code}] ${e.message}`);
+		R.length ? console.error(`Validation failed: ${R.length} error(s), ${z.length} warning(s).`) : console.log(`Validation passed with ${z.length} warning(s).`);
+	}
+	process.exit(+!e.ok);
 }
-
-function validateTaskDates(task, at) {
-  if (task.type === "summary") {
-    if (task.start !== undefined || task.end !== undefined || task.durationDays !== undefined) {
-      warning("summary-derived", `${at} has date fields; the browser recalculates summaries.`, at);
-    }
-    return;
-  }
-
-  if (!task.start) {
-    error("missing-start", `${at}.start is required.`, at);
-  } else if (!isValidDate(task.start)) {
-    error("invalid-start", `${at}.start must be a real YYYY-MM-DD date.`, at);
-  }
-  if (task.end !== undefined && !isValidDate(task.end)) {
-    error("invalid-end", `${at}.end must be a real YYYY-MM-DD date.`, at);
-  }
-  if (task.durationDays !== undefined && (!Number.isInteger(task.durationDays) || task.durationDays < 1)) {
-    error("duration", `${at}.durationDays must be an integer of at least 1.`, at);
-  }
-
-  if (task.type === "task" && !task.end && task.durationDays === undefined) {
-    error("missing-end", `${at} needs end or durationDays.`, at);
-  }
-  if (task.type === "milestone") {
-    if (!task.end) error("milestone-end", `${at}.end is required for a milestone.`, at);
-    if (task.start && task.end && task.start !== task.end) {
-      error("milestone-range", `${at} must have start === end.`, at);
-    }
-    if (task.durationDays !== undefined && task.durationDays !== 1) {
-      warning("milestone-duration", `${at}.durationDays should be 1.`, at);
-    }
-  }
-
-  if (isValidDate(task.start) && isValidDate(task.end)) {
-    const days = daysInclusive(task.start, task.end);
-    if (days < 1) {
-      error("date-range", `${at}.end is before start.`, at);
-    } else if (task.durationDays !== undefined && task.durationDays !== days) {
-      warning("duration-mismatch", `${at}.durationDays is ${task.durationDays}, but the date range is ${days} days.`, at);
-    }
-  }
-}
-
-function validateDependencies(task, at) {
-  if (!Array.isArray(task.dependsOn)) return;
-  const seen = new Set();
-  task.dependsOn.forEach((dependency, index) => {
-    const depAt = `${at}.dependsOn[${index}]`;
-    if (!isRecord(dependency)) {
-      error("dependency-type", `${depAt} must be an object.`, at);
-      return;
-    }
-    if (typeof dependency.taskId !== "string" || !dependency.taskId.trim()) {
-      error("dependency-target", `${depAt}.taskId must be a non-empty string.`, at);
-    }
-    if (!DEPENDENCY_TYPES.has(dependency.type)) {
-      error("dependency-type-value", `${depAt}.type must be FS, SS, FF, or SF.`, at);
-    }
-    if (dependency.lagDays !== undefined && !Number.isFinite(dependency.lagDays)) {
-      error("lag-days", `${depAt}.lagDays must be a finite number.`, at);
-    }
-    if (dependency.lagUnit !== undefined && !LAG_UNITS.has(dependency.lagUnit)) {
-      error("lag-unit", `${depAt}.lagUnit must be calendar or working.`, at);
-    }
-    const key = `${dependency.taskId}:${dependency.type}`;
-    if (seen.has(key)) {
-      error("duplicate-dependency", `${at} has a duplicate dependency ${key}.`, at);
-    }
-    seen.add(key);
-  });
-}
-
-function detectParentCycles(tasks, byId) {
-  const state = new Map();
-  const visit = (id) => {
-    if (state.get(id) === "visiting") return true;
-    if (state.get(id) === "done") return false;
-    state.set(id, "visiting");
-    const parentId = byId.get(id)?.parentId;
-    if (parentId && visit(parentId)) return true;
-    state.set(id, "done");
-    return false;
-  };
-  for (const task of tasks) {
-    if (task?.id && visit(task.id)) {
-      error("parent-cycle", `Parent cycle detected at ${task.id}.`, task.id);
-      return;
-    }
-  }
-}
-
-function detectDependencyCycles(tasks, byId) {
-  const state = new Map();
-  const visit = (id) => {
-    if (state.get(id) === "visiting") return true;
-    if (state.get(id) === "done") return false;
-    state.set(id, "visiting");
-    const task = byId.get(id);
-    if (Array.isArray(task?.dependsOn)) {
-      for (const dependency of task.dependsOn) {
-        if (dependency?.taskId && visit(dependency.taskId)) return true;
-      }
-    }
-    state.set(id, "done");
-    return false;
-  };
-  for (const task of tasks) {
-    if (task?.id && visit(task.id)) {
-      error("dependency-cycle", `Dependency cycle detected at ${task.id}.`, task.id);
-      return;
-    }
-  }
-}
-
-function report() {
-  const result = {
-    ok: errors.length === 0,
-    file: resolve(file),
-    errors,
-    warnings
-  };
-  if (jsonMode) {
-    console.log(JSON.stringify(result, null, 2));
-  } else if (!quiet || !result.ok) {
-    if (result.ok) console.log(`OK: ${result.file}`);
-    for (const warning of warnings) console.log(`WARN [${warning.code}] ${warning.message}`);
-    for (const item of errors) console.error(`ERROR [${item.code}] ${item.message}`);
-    if (errors.length) console.error(`Validation failed: ${errors.length} error(s), ${warnings.length} warning(s).`);
-    else console.log(`Validation passed with ${warnings.length} warning(s).`);
-  }
-  process.exit(result.ok ? 0 : 1);
-}
-
-function error(code, message, taskId) {
-  errors.push({ code, message, ...(taskId ? { taskId } : {}) });
-}
-
-function warning(code, message, taskId) {
-  warnings.push({ code, message, ...(taskId ? { taskId } : {}) });
-}
-
-function isRecord(value) {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function isValidDate(value) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-}
-
-function daysInclusive(start, end) {
-  const [startYear, startMonth, startDay] = start.split("-").map(Number);
-  const [endYear, endMonth, endDay] = end.split("-").map(Number);
-  const startTime = Date.UTC(startYear, startMonth - 1, startDay);
-  const endTime = Date.UTC(endYear, endMonth - 1, endDay);
-  return Math.round((endTime - startTime) / 86400000) + 1;
-}
+export {};

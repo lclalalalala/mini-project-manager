@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/rename-build.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/rename-build.mjs && node scripts/build-validator.mjs",
     "preview": "vite preview",
     "test:smoke": "node scripts/smoke.mjs",
+    "validator:build": "node scripts/build-validator.mjs",
+    "test:validation": "node scripts/test-validation-parity.mjs",
     "skill:publish": "node scripts/publish-skill.mjs",
     "skill:test": "bash scripts/test-skill-e2e.sh"
   },

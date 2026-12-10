@@ -29,6 +29,7 @@
 - 任务列表：原生 HTML table/tree
 - 校验：Zod 4
 - 构建：TypeScript + Vite + vite-plugin-singlefile
+- 校验产物：共享校验模块 + 浏览器内联 + 独立 Node CLI
 - JSON 解析：浏览器原生 `JSON.parse`
 - 唯一数据源：同目录 `project-data.json`
 - 导出：CSV + Excel `.xlsx`（xlsx-js-style，SheetJS CE + cell styles，Apache-2.0）
@@ -60,6 +61,12 @@ npm run dev
 npm run test:smoke
 ```
 
+校验一致性测试（不启动浏览器）：
+
+```bash
+npm run test:validation
+```
+
 Mini Project Manager Agent skill：
 
 ```bash
@@ -76,8 +83,8 @@ npm run skill:test      # Pi + hy4 flash 隔离端到端测试
 .
 ├── README.md
 ├── docs/          # 预研、架构、数据模型、导出与 MVP 蓝图
-├── src/           # TypeScript 应用与三个视图
-├── scripts/       # 单文件重命名、离线字体清理、smoke test
+├── src/           # TypeScript 应用、共享校验与 Node CLI 入口
+├── scripts/       # 构建、校验一致性测试、smoke test
 ├── examples/      # 示例项目 JSON
 ├── dist/          # 构建产物（project-manager.html + project-data.json + licenses）
 └── THIRD_PARTY_NOTICES.md
@@ -90,6 +97,7 @@ npm run skill:test      # Pi + hy4 flash 隔离端到端测试
 - 浏览器只能通过用户选择/授权访问 JSON，不能静默发现同目录文件
 - 视图由统一 `ProjectStore` 派生，组件内部状态不得写回项目数据
 - 保存前必须通过结构和依赖图校验
+- 浏览器与 Agent CLI 共用 `src/model/validate-document.ts`，不要复制校验规则
 - 优先保证键盘操作、移动端布局和深色模式
 - 颜色统一放在 `src/theme.css`；组件只使用语义变量，详见 [配色系统](./docs/theme-system.md)
 

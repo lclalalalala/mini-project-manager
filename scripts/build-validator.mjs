@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "vite";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const entry = join(root, "src", "cli", "validate-project.ts");
+const outputDir = join(root, "skill", "mini-pm", "scripts");
+const outputFile = join(outputDir, "validate-project.mjs");
+const tempDir = join(root, ".validator-build");
+
+await rm(tempDir, { recursive: true, force: true });
+await mkdir(outputDir, { recursive: true });
+
+await build({
+  configFile: false,
+  root,
+  logLevel: "warn",
+  build: {
+    ssr: true,
+    target: "node20",
+    outDir: tempDir,
+    emptyOutDir: true,
+    minify: true,
+    lib: {
+      entry,
+      formats: ["es"],
+      fileName: () => "validate-project.mjs"
+    },
+    rollupOptions: {
+      external: ["node:fs/promises", "node:path"],
+      output: {
+        entryFileNames: "validate-project.mjs"
+      }
+    },
+    ssr: {
+      noExternal: true
+    }
+  }
+});
+
+const generated = await readFile(join(tempDir, "validate-project.mjs"), "utf8");
+const banner = [
+  "#!/usr/bin/env node",
+  "// Generated from src/cli/validate-project.ts and src/model/validate-document.ts.",
+  "// Do not edit by hand. Run `npm run validator:build` instead."
+].join("\n");
+
+await writeFile(outputFile, `${banner}\n${generated.replace(/^#!.*\n/, "")}`, "utf8");
+await rm(tempDir, { recursive: true, force: true });
+
+console.log(JSON.stringify({
+  ok: true,
+  output: outputFile,
+  bytes: (await readFile(outputFile)).length
+}, null, 2));

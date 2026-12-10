@@ -182,6 +182,26 @@ Agent 直接编辑 JSON 文件，不触碰 HTML 应用代码、样式和事件�
 
 任何一步失败都应显示可读错误，并阻止保存，避免把损坏数据覆盖回文件。
 
+### 5.3 校验源码与构建产物
+
+浏览器和 Agent CLI 使用同一份校验源码，避免两套规则漂移：
+
+```text
+src/model/validate-document.ts        ← 唯一校验源码
+        │
+        ├─ Vite 构建 → 内联进 project-manager.html
+        └─ scripts/build-validator.mjs
+                → skill/mini-pm/scripts/validate-project.mjs
+```
+
+- `validate-document.ts` 负责 Zod 结构校验、normalize、依赖图校验和 warning。
+- 浏览器通过 `parseProject()` / `prepareDocument()` 调用它，失败时抛出 `ProjectValidationError`。
+- Node CLI 通过 `src/cli/validate-project.ts` 调用它，输出 `OK`、`WARN`、`ERROR` 和退出码。
+- `skill/mini-pm/scripts/validate-project.mjs` 是生成文件，不手工修改。
+- `npm run test:validation` 用同一组 fixture 比对共享模块与生成 CLI 的 `ok`、错误码、错误消息、警告码和退出码。
+
+这样既能保持 HTML 完全自包含，又能让 Agent 不启动浏览器直接运行 `node validate-project.mjs project-data.json`。
+
 ## 6. ProjectStore 与 adapter
 
 ### 6.1 唯一真相源

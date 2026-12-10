@@ -17,6 +17,7 @@ node_modules/
 # Build output
 dist/
 build/
+.validator-build/
 coverage/
 playwright-report/
 test-results/

@@ -30,6 +30,15 @@ dist/mini-pm/
 dist/mini-pm.zip
 ```
 
+`skill/mini-pm/scripts/validate-project.mjs` is generated from
+`src/cli/validate-project.ts` and the shared validator in
+`src/model/validate-document.ts`. Do not edit the generated file by hand.
+
+```bash
+npm run validator:build   # regenerate only the standalone validator
+npm run test:validation   # compare CLI and browser validation logic
+```
+
 Run the isolated Pi end-to-end test:
 
 ```bash
