@@ -54,6 +54,7 @@ let currentView: ViewId = readViewPreference();
 let renderedView: ViewId | null = null;
 let saveChain: Promise<void> = Promise.resolve();
 let conflictOpen = false;
+let documentEpoch = 0;
 
 void boot();
 
@@ -351,6 +352,7 @@ function activateDocument(
     savedAt: string | null;
   }
 ): void {
+  documentEpoch += 1;
   unsubscribeStore?.();
   unsubscribeStore = null;
   store = new ProjectStore(document);
@@ -530,10 +532,15 @@ async function doSave(allowPrompt: boolean): Promise<void> {
   if (saving) return;
   saving = true;
   updateStatusBar();
+  const saveStore = store;
   const handle = fileHandle;
+  const saveEpoch = documentEpoch;
 
   try {
     const state = await ensurePermission(handle, allowPrompt);
+    if (!isCurrentSave(saveStore, handle, saveEpoch)) return;
+    permission = state;
+    updateStatusBar();
     if (state !== "granted") {
       if (allowPrompt) {
         showToast("没有文件写入权限；请点击“授权访问”后重试", "error");
@@ -543,12 +550,25 @@ async function doSave(allowPrompt: boolean): Promise<void> {
       return;
     }
 
-    const expectedRevision = store.snapshot.revision;
-    const snapshot = store.createSaveSnapshot();
+    const expectedRevision = saveStore.snapshot.revision;
+    const generation = saveStore.generation;
+    const snapshot = saveStore.createSaveSnapshot();
     await writeHandle(handle, toStoredDocument(snapshot), expectedRevision);
+    if (!isCurrentSave(saveStore, handle, saveEpoch)) return;
+    if (saveStore.generation !== generation) {
+      saveStore.markSavedRevision(snapshot);
+      dirty = true;
+      savedAt = new Date().toISOString();
+      autoSaveBlocked = false;
+      hideBanner();
+      updateStatusBar();
+      scheduleAutoSave();
+      showToast("保存期间有新的修改，已保留本地修改并排队再次保存");
+      return;
+    }
     applyingSave = true;
     try {
-      store.commitSaved(snapshot);
+      saveStore.commitSaved(snapshot, generation);
     } finally {
       applyingSave = false;
     }
@@ -593,22 +613,20 @@ async function ensurePermission(
   allowPrompt: boolean
 ): Promise<PermissionState> {
   let state = await queryPermission(handle);
-  permission = state;
   if (state === "granted" || !allowPrompt) return state;
   try {
     state = await requestPermission(handle);
-    permission = state;
   } catch {
     state = await queryPermission(handle);
-    permission = state;
   }
-  updateStatusBar();
   return state;
 }
 
 async function saveAs(): Promise<void> {
-  if (!store) return;
-  const document = store.snapshot;
+  if (!store || saving) return;
+  const saveStore = store;
+  const saveEpoch = documentEpoch;
+  const document = saveStore.snapshot;
   const suggested = suggestedJsonName(document);
 
   if (canUseSavePicker()) {
@@ -621,16 +639,33 @@ async function saveAs(): Promise<void> {
       return;
     }
 
-    const snapshot = store.createSaveSnapshot();
+    const generation = saveStore.generation;
+    const snapshot = saveStore.createSaveSnapshot();
     try {
       await writeHandle(handle, toStoredDocument(snapshot));
     } catch (error) {
       if (!isAbortError(error)) await showError("无法保存项目", error);
       return;
     }
+    if (documentEpoch !== saveEpoch || store !== saveStore) return;
+    if (saveStore.generation !== generation) {
+      saveStore.markSavedRevision(snapshot);
+      fileHandle = handle;
+      fileName = handle.name;
+      permission = await queryPermission(handle);
+      dirty = true;
+      savedAt = new Date().toISOString();
+      autoSaveBlocked = false;
+      await rememberHandle(handle);
+      hideBanner();
+      updateStatusBar();
+      scheduleAutoSave();
+      showToast("保存期间有新的修改，已保留本地修改并排队再次保存");
+      return;
+    }
     applyingSave = true;
     try {
-      store.commitSaved(snapshot);
+      saveStore.commitSaved(snapshot, generation);
     } finally {
       applyingSave = false;
     }
@@ -679,11 +714,16 @@ async function reloadFromFile(): Promise<void> {
     });
     if (!confirmed) return;
   }
+  const reloadStore = store;
+  const reloadHandle = fileHandle;
+  const reloadEpoch = documentEpoch;
   try {
-    const state = await ensurePermission(fileHandle, true);
-    const text = await readHandle(fileHandle);
+    const state = await ensurePermission(reloadHandle, true);
+    if (store !== reloadStore || fileHandle !== reloadHandle || documentEpoch !== reloadEpoch) return;
+    const text = await readHandle(reloadHandle);
+    if (store !== reloadStore || fileHandle !== reloadHandle || documentEpoch !== reloadEpoch) return;
     const document = parseProjectText(text);
-    const handle = fileHandle;
+    const handle = reloadHandle;
     const name = fileName || handle.name;
     activateDocument(document, {
       handle,
@@ -698,6 +738,14 @@ async function reloadFromFile(): Promise<void> {
   }
 }
 
+function isCurrentSave(
+  saveStore: ProjectStore,
+  handle: FileSystemFileHandle,
+  epoch: number
+): boolean {
+  return store === saveStore && fileHandle === handle && documentEpoch === epoch;
+}
+
 async function showConflict(error: ProjectConflictError): Promise<void> {
   if (conflictOpen) return;
   conflictOpen = true;
@@ -705,9 +753,13 @@ async function showConflict(error: ProjectConflictError): Promise<void> {
     const choice = await conflictChoice(error.currentRevision);
     if (choice === "reload") {
       if (!fileHandle) return;
+      const reloadStore = store;
       const handle = fileHandle;
+      const reloadEpoch = documentEpoch;
       const state = await ensurePermission(handle, true);
+      if (store !== reloadStore || fileHandle !== handle || documentEpoch !== reloadEpoch) return;
       const text = await readHandle(handle);
+      if (store !== reloadStore || fileHandle !== handle || documentEpoch !== reloadEpoch) return;
       const document = parseProjectText(text);
       activateDocument(document, {
         handle,

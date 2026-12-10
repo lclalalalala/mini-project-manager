@@ -242,7 +242,7 @@ JSON 不支持注释。需要解释时：
 - `summary.progress` = 按子任务工期加权的进度平均值；
 - 权重优先使用 `durationDays`；没有工期时使用 `end - start + 1`；都没有时按 1 天计；
 - 嵌套 summary 使用其已汇总的日期范围和进度作为权重；
-- 没有子任务或没有有效日期时，日期字段可以为 `null`，进度为 0；
+- 没有子任务或没有有效日期时，省略 `start` / `end` 字段，进度为 0；
 - summary 的 `start` / `end` / `progress` 不提供手工编辑，UI 显示为派生值。
 
 ## 5. JSON 解析与序列化

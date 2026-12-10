@@ -5,6 +5,7 @@ import { getDescendantIds } from "./model/graph";
 export class ProjectStore {
   private document: ProjectDocument;
   private listeners = new Set<() => void>();
+  private version = 0;
 
   constructor(document: ProjectDocument) {
     this.document = prepareDocument(document);
@@ -16,6 +17,10 @@ export class ProjectStore {
 
   get tasks(): ProjectTask[] {
     return this.document.tasks;
+  }
+
+  get generation(): number {
+    return this.version;
   }
 
   subscribe(listener: () => void): () => void {
@@ -99,13 +104,22 @@ export class ProjectStore {
     return snapshot;
   }
 
-  commitSaved(snapshot: ProjectDocument): void {
+  commitSaved(snapshot: ProjectDocument, expectedGeneration?: number): boolean {
+    if (expectedGeneration !== undefined && expectedGeneration !== this.version) return false;
     this.document = snapshot;
+    this.version += 1;
     this.emit();
+    return true;
+  }
+
+  markSavedRevision(snapshot: ProjectDocument): void {
+    this.document.revision = snapshot.revision;
+    this.document.updatedAt = snapshot.updatedAt;
   }
 
   replaceDocument(document: ProjectDocument): void {
     this.document = prepareDocument(document);
+    this.version += 1;
     this.emit();
   }
 
@@ -113,6 +127,7 @@ export class ProjectStore {
     const draft = structuredClone(this.document);
     mutator(draft);
     this.document = prepareDocument(draft);
+    this.version += 1;
     this.emit();
   }
 

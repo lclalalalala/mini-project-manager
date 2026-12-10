@@ -316,93 +316,110 @@ var C = n.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), w
 }).passthrough();
 function O(e) {
 	let t = [], n = [];
-	A(e, n), k(e, t);
+	j(e, n), A(e, t);
 	let r = D.safeParse(e);
 	if (!r.success) return t.push(...S(r.error)), {
 		ok: !1,
 		errors: t,
 		warnings: n
 	};
-	let i = x(r.data);
-	return t.push(...h(i)), t.length ? {
+	let i = r.data;
+	k(i, t);
+	let a = x(i);
+	return t.push(...h(a)), t.length ? {
 		ok: !1,
 		errors: t,
 		warnings: n
 	} : {
 		ok: !0,
-		document: i,
+		document: a,
 		errors: t,
 		warnings: n
 	};
 }
 function k(e, t) {
-	M(e) && typeof e.updatedAt == "string" && e.updatedAt.trim() && Number.isNaN(Date.parse(e.updatedAt)) && t.push({
+	for (let n of e.tasks) n.type === "milestone" && (n.end ? (i(n.end) || t.push({
+		code: "invalid-end",
+		taskId: n.id,
+		message: `任务 ${n.title} 的结束日期无效`
+	}), n.start && n.start !== n.end && t.push({
+		code: "milestone-range",
+		taskId: n.id,
+		message: `里程碑 ${n.title} 的结束日期必须等于开始日期`
+	})) : t.push({
+		code: "milestone-end",
+		taskId: n.id,
+		message: `里程碑 ${n.title} 缺少结束日期`
+	}));
+}
+function A(e, t) {
+	N(e) && typeof e.updatedAt == "string" && e.updatedAt.trim() && Number.isNaN(Date.parse(e.updatedAt)) && t.push({
 		code: "updated-at-format",
 		message: "updatedAt is not parseable as a date."
 	});
 }
-function A(e, t) {
-	M(e) && Array.isArray(e.tasks) && e.tasks.forEach((e, n) => {
-		if (!M(e)) return;
+function j(e, t) {
+	N(e) && Array.isArray(e.tasks) && e.tasks.forEach((e, n) => {
+		if (!N(e)) return;
 		let r = `tasks[${n}]`, a = typeof e.id == "string" && e.id ? e.id : r;
-		if (e.type === "summary" && (e.start !== void 0 || e.end !== void 0 || e.durationDays !== void 0) && j(t, "summary-derived", `${r} has date fields; the browser recalculates summaries.`, a), e.type !== "summary" && typeof e.start == "string" && typeof e.end == "string" && i(e.start) && i(e.end) && typeof e.durationDays == "number") {
+		if (e.type === "summary" && (e.start !== void 0 || e.end !== void 0 || e.durationDays !== void 0) && M(t, "summary-derived", `${r} has date fields; the browser recalculates summaries.`, a), e.type !== "summary" && typeof e.start == "string" && typeof e.end == "string" && i(e.start) && i(e.end) && typeof e.durationDays == "number") {
 			let n = c(e.start, e.end);
-			e.durationDays !== n && j(t, "duration-mismatch", `${r}.durationDays is ${e.durationDays}, but the date range is ${n} days.`, a);
+			e.durationDays !== n && M(t, "duration-mismatch", `${r}.durationDays is ${e.durationDays}, but the date range is ${n} days.`, a);
 		}
-		e.type === "milestone" && typeof e.durationDays == "number" && e.durationDays !== 1 && j(t, "milestone-duration", `${r}.durationDays should be 1.`, a);
+		e.type === "milestone" && typeof e.durationDays == "number" && e.durationDays !== 1 && M(t, "milestone-duration", `${r}.durationDays should be 1.`, a);
 	});
 }
-function j(e, t, n, r) {
+function M(e, t, n, r) {
 	e.push({
 		code: t,
 		message: n,
 		...r ? { taskId: r } : {}
 	});
 }
-function M(e) {
+function N(e) {
 	return !!e && typeof e == "object" && !Array.isArray(e);
 }
 // src/cli/validate-project.ts
-var N = process.argv.slice(2), P = N.includes("--json"), F = N.includes("--quiet"), I = N.find((e) => !e.startsWith("-"));
-I || (console.error("Usage: node scripts/validate-project.mjs <project-data.json> [--json] [--quiet]"), process.exit(1));
-var L = t(I), R = [], z = [];
+var P = process.argv.slice(2), F = P.includes("--json"), I = P.includes("--quiet"), L = P.find((e) => !e.startsWith("-"));
+L || (console.error("Usage: node scripts/validate-project.mjs <project-data.json> [--json] [--quiet]"), process.exit(1));
+var R = t(L), z = [], B = [];
 try {
-	let t = await e(L, "utf8"), n;
+	let t = await e(R, "utf8"), n;
 	try {
 		n = JSON.parse(t);
 	} catch (e) {
 		let t = e instanceof SyntaxError ? `Invalid JSON: ${e.message}` : String(e);
-		R.push({
+		z.push({
 			code: "read-error",
 			message: t
 		});
 	}
-	if (!R.length) {
+	if (!z.length) {
 		let e = O(n);
-		R = e.errors, z = e.warnings;
+		z = e.errors, B = e.warnings;
 	}
 } catch (e) {
 	let t = e instanceof SyntaxError ? `Invalid JSON: ${e.message}` : String(e);
-	R.push({
+	z.push({
 		code: "read-error",
 		message: t
 	});
 }
-B();
-function B() {
+V();
+function V() {
 	let e = {
-		ok: R.length === 0,
-		file: L,
-		errors: R,
-		warnings: z
+		ok: z.length === 0,
+		file: R,
+		errors: z,
+		warnings: B
 	};
-	if (P) console.log(JSON.stringify(e, null, 2));
-	else if (!F || !e.ok) {
+	if (F) console.log(JSON.stringify(e, null, 2));
+	else if (!I || !e.ok) {
 		e.ok && console.log(`OK: ${e.file}`);
-		for (let e of z) console.log(`WARN [${e.code}] ${e.message}`);
-		for (let e of R) console.error(`ERROR [${e.code}] ${e.message}`);
-		R.length ? console.error(`Validation failed: ${R.length} error(s), ${z.length} warning(s).`) : console.log(`Validation passed with ${z.length} warning(s).`);
+		for (let e of B) console.log(`WARN [${e.code}] ${e.message}`);
+		for (let e of z) console.error(`ERROR [${e.code}] ${e.message}`);
+		z.length ? console.error(`Validation failed: ${z.length} error(s), ${B.length} warning(s).`) : console.log(`Validation passed with ${B.length} warning(s).`);
 	}
-	process.exit(+!e.ok);
+	process.exitCode = +!e.ok;
 }
 export {};

@@ -110,6 +110,59 @@ function buildCases(base) {
       })
     },
     {
+      name: "milestone-missing-end",
+      document: mutate(base, (document) => {
+        document.tasks.push({
+          id: "demo-milestone-missing-end",
+          title: "Missing End",
+          type: "milestone",
+          parentId: "demo-website",
+          order: 91,
+          status: "todo",
+          progress: 0,
+          start: "2026-12-24",
+          durationDays: 1,
+          dependsOn: []
+        });
+      })
+    },
+    {
+      name: "milestone-range",
+      document: mutate(base, (document) => {
+        document.tasks.push({
+          id: "demo-milestone-range",
+          title: "Bad Range",
+          type: "milestone",
+          parentId: "demo-website",
+          order: 92,
+          status: "todo",
+          progress: 0,
+          start: "2026-12-24",
+          end: "2026-12-28",
+          durationDays: 1,
+          dependsOn: []
+        });
+      })
+    },
+    {
+      name: "milestone-invalid-end",
+      document: mutate(base, (document) => {
+        document.tasks.push({
+          id: "demo-milestone-invalid-end",
+          title: "Invalid End",
+          type: "milestone",
+          parentId: "demo-website",
+          order: 93,
+          status: "todo",
+          progress: 0,
+          start: "2026-12-24",
+          end: "2026-02-30",
+          durationDays: 1,
+          dependsOn: []
+        });
+      })
+    },
+    {
       name: "invalid-updated-at",
       document: mutate(base, (document) => {
         document.updatedAt = "not-a-date";
@@ -162,6 +215,21 @@ function buildCases(base) {
       document: mutate(base, (document) => {
         document.extensions = { custom: { retained: true } };
         document.tasks[0].customField = "kept";
+      })
+    },
+    {
+      name: "large-invalid-output",
+      document: mutate(base, (document) => {
+        document.tasks = Array.from({ length: 800 }, (_, index) => ({
+          id: `bulk-${index}`,
+          title: "",
+          type: "task",
+          parentId: null,
+          order: index,
+          status: "todo",
+          progress: 0,
+          dependsOn: []
+        }));
       })
     }
   ];

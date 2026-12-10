@@ -74,11 +74,41 @@ export function validateProjectDocument(raw: unknown): ProjectValidationResult {
     return { ok: false, errors, warnings };
   }
 
-  const document = normalizeDocument(parsed.data as ProjectDocument);
+  const rawDocument = parsed.data as ProjectDocument;
+  collectRawMilestoneIssues(rawDocument, errors);
+  const document = normalizeDocument(rawDocument);
   errors.push(...validateGraph(document));
   if (errors.length) return { ok: false, errors, warnings };
 
   return { ok: true, document, errors, warnings };
+}
+
+function collectRawMilestoneIssues(document: ProjectDocument, errors: ValidationIssue[]): void {
+  for (const task of document.tasks) {
+    if (task.type !== "milestone") continue;
+    if (!task.end) {
+      errors.push({
+        code: "milestone-end",
+        taskId: task.id,
+        message: `里程碑 ${task.title} 缺少结束日期`
+      });
+    } else {
+      if (!parseISODate(task.end)) {
+        errors.push({
+          code: "invalid-end",
+          taskId: task.id,
+          message: `任务 ${task.title} 的结束日期无效`
+        });
+      }
+      if (task.start && task.start !== task.end) {
+        errors.push({
+          code: "milestone-range",
+          taskId: task.id,
+          message: `里程碑 ${task.title} 的结束日期必须等于开始日期`
+        });
+      }
+    }
+  }
 }
 
 function collectUpdatedAtIssue(raw: unknown, errors: ValidationIssue[]): void {

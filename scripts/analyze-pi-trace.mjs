@@ -152,20 +152,20 @@ for (const event of events) {
     }
     if (name === "bash") {
       const command = String(callInfo.arguments?.command ?? "");
-      if (/project-manager\.html/i.test(command) && /\b(cat|head|tail|sed|less|more)\b/i.test(command)) {
+      if (/project-manager\.html/i.test(command) && /\b(cat|head|tail|sed|less|more|grep|rg|awk|node|perl)\b/i.test(command)) {
         readHtmlAsset = true;
       }
       if (/project-manager\.html/i.test(command) && /(^|\s)(>|>>|tee|cp|mv|sed\s+-i)\b/.test(command)) {
         modifiedHtmlAsset = true;
       }
-      if (/\bfind\s+(\/|~)(\s|$)/.test(command) || /\bgrep\s+-R\b[^\n]*\s(\/|~)(\s|$)/.test(command)) {
+      if (/\bfind\s+(\/|~)\S*/.test(command) || /\b(grep|rg)\s+-R\b[^\n]*\s(\/|~)\S*/.test(command)) {
         broadFilesystemSearch = true;
       }
     }
     if ((name === "write" || name === "edit") && /project-manager\.html$/i.test(label)) {
       modifiedHtmlAsset = true;
     }
-    if (name === "bash" && /validate-project\.mjs/.test(String(callInfo.arguments?.command ?? ""))) {
+    if (name === "bash" && /\bnode\b[^\n]*validate-project\.mjs/.test(String(callInfo.arguments?.command ?? ""))) {
       validatorRuns += 1;
     }
   }

@@ -8,6 +8,13 @@ PI_MODEL="${PI_MODEL:-workbuddy/hy4flash-free}"
 PI_THINKING="${PI_THINKING:-high}"
 PI_TIMEOUT="${PI_TIMEOUT:-600}"
 
+if [[ "${ALLOW_REMOTE_SKILL_TEST:-}" != "1" ]]; then
+  echo "Refusing to run: this test gives a remote model shell access to your user account." >&2
+  echo "Run it only in a disposable environment with:" >&2
+  echo "  ALLOW_REMOTE_SKILL_TEST=1 npm run skill:test" >&2
+  exit 2
+fi
+
 if [[ "$SKILL_DIR" != /* ]]; then
   SKILL_DIR="$ROOT/$SKILL_DIR"
 fi
@@ -27,6 +34,8 @@ TRACE_FILE="$TEST_ROOT/pi-trace.jsonl"
 PI_STDERR="$TEST_ROOT/pi-stderr.log"
 PERF_JSON="$TEST_ROOT/performance.json"
 PERF_MD="$TEST_ROOT/performance.md"
+E2E_STARTED_AT="$(node -p 'new Date().toISOString()')"
+export E2E_STARTED_AT
 
 echo "TEST_ROOT=$TEST_ROOT"
 echo "SKILL_DIR=$SKILL_DIR"
@@ -146,7 +155,7 @@ set +e
     --no-context-files \
     --no-session \
     --tools read,bash,edit,write,ls,find,grep \
-    --approve \
+    --no-approve \
     --model "$PI_MODEL" \
     --thinking "$PI_THINKING" \
     --append-system-prompt "$ISOLATION_PROMPT" \

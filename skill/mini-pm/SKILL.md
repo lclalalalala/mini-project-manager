@@ -89,6 +89,8 @@ Either form creates:
 Use `--force` only when the user explicitly asks to overwrite an existing
 workspace.
 
+Do not read or grep `init-project.mjs` or `validate-project.mjs`; run them.
+
 ## Edit protocol
 
 `project-data.json` is the only source of truth.

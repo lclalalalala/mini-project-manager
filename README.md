@@ -171,12 +171,13 @@ npm run validator:build  # 只重新生成独立校验器
 ```bash
 npm run test:validation  # 浏览器 / CLI 校验一致性，不启动浏览器
 npm run test:smoke       # 对构建后的 file:// 应用做 Playwright smoke test
-npm run skill:test       # Pi 功能 E2E + token / 工具耗时报告
+npm run test:save        # 保存期间切换项目 / 编辑的并发回归测试
+ALLOW_REMOTE_SKILL_TEST=1 npm run skill:test  # Pi 功能 E2E + 性能报告
 ```
 
-`npm run test:smoke` 需要本机 Chromium；在 macOS 上需要在 Codex 工作区沙箱外执行。
+`npm run test:smoke` 和 `npm run test:save` 需要本机 Chromium；在 macOS 上需要在 Codex 工作区沙箱外执行。
 
-`npm run skill:test` 需要 `pi` CLI 和模型网络访问。测试会从空目录开始，让 Agent 初始化工作区、创建任务树、安排依赖、修改任务和里程碑、删除分支、重排同级任务并校验结果。
+`skill:test` 需要 `pi` CLI 和模型网络访问。它会临时把 shell 工具交给远程模型，因此默认拒绝运行；只在可丢弃的环境中显式设置 `ALLOW_REMOTE_SKILL_TEST=1`。测试会从空目录开始，让 Agent 初始化工作区、创建任务树、安排依赖、修改任务和里程碑、删除分支、重排同级任务并校验结果。
 
 最近一次性能记录见 [docs/skill-performance.md](./docs/skill-performance.md)。
 

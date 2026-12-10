@@ -191,7 +191,14 @@ function initializeGantt(target: HTMLElement): void {
   gantt.config.scale_height = 52;
   gantt.config.inherit_scale_class = true;
   gantt.config.columns = [
-    { name: "text", label: "任务", tree: true, width: 180, resize: true },
+    {
+      name: "text",
+      label: "任务",
+      tree: true,
+      width: 180,
+      resize: true,
+      template: (task) => escapeHtml(String((task as { text?: string }).text ?? ""))
+    },
     { name: "assignee", label: "负责人", align: "left", width: 64, template: (task) => escapeHtml((task as { assignee?: string }).assignee ?? "") },
     { name: "start_date", label: "开始", align: "center", width: 74 },
     { name: "duration", label: "天", align: "center", width: 40 }

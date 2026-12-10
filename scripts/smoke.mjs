@@ -306,6 +306,25 @@ try {
   const milestoneColumn = XLSX.utils.decode_cell(milestoneCell[0]).c;
   if (fillAt(milestoneRow, milestoneColumn) !== "B45309") throw new Error("milestone color missing");
 
+  await page.locator("[data-view='list']").click();
+  await page.locator("#add-task-button").click();
+  await page.locator("#task-title-input").fill('XSS <img src=x onerror="window.__mpmXss=(window.__mpmXss||0)+1">');
+  await page.locator("#task-form button[type='submit']").click();
+  await page.locator("[data-view='gantt']").click();
+  await page.waitForFunction(() => document.querySelectorAll(".gantt_tree_content").length > 0);
+  await page.waitForTimeout(300);
+  const xss = await page.evaluate(() => ({
+    count: window.__mpmXss ?? 0,
+    images: document.querySelectorAll(".gantt_tree_content img").length,
+    text: document.body.textContent ?? ""
+  }));
+  if (xss.count || xss.images) {
+    throw new Error(`stored XSS executed in Gantt grid: ${JSON.stringify(xss)}`);
+  }
+  if (!xss.text.includes("XSS")) {
+    throw new Error("Gantt grid did not render the task title");
+  }
+
   const fileContext = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     acceptDownloads: true

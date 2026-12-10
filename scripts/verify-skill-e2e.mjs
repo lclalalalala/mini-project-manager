@@ -41,10 +41,14 @@ function assertDocument(document) {
     throw new Error(`Unexpected project title: ${document.project?.title}`);
   }
   if (document.schemaVersion !== "1.0.0") throw new Error("Wrong schemaVersion");
-  if (!Number.isInteger(document.revision) || document.revision < 2) {
-    throw new Error(`Expected revision >= 2, got ${document.revision}`);
+  if (document.revision < 2 || document.revision > 4) {
+    throw new Error(`Expected revision 2-4, got ${document.revision}`);
   }
   if (Number.isNaN(Date.parse(document.updatedAt))) throw new Error("updatedAt is not a valid timestamp");
+  const startedAt = process.env.E2E_STARTED_AT ? Date.parse(process.env.E2E_STARTED_AT) : NaN;
+  if (Number.isFinite(startedAt) && Date.parse(document.updatedAt) < startedAt - 5_000) {
+    throw new Error(`updatedAt was not refreshed during this test: ${document.updatedAt}`);
+  }
   if (document.tasks?.length !== 9) {
     throw new Error(`Expected 9 tasks, got ${document.tasks?.length}`);
   }
@@ -169,6 +173,13 @@ function assertDocument(document) {
     assignee: "Release Manager"
   });
   expectDependencies(launch, [["task-frontend", "FS"], ["task-backend", "FS"]]);
+
+  for (const task of document.tasks) {
+    if (task.type !== "summary") continue;
+    if (task.start !== undefined || task.end !== undefined || task.durationDays !== undefined) {
+      throw new Error(`Summary ${task.id} should not store derived dates`);
+    }
+  }
 }
 
 function expectTask(byId, id, type) {

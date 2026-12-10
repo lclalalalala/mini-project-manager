@@ -2,13 +2,16 @@
 
 ## 测试目标
 
-`npm run skill:test` 同时验证两件事：
+`ALLOW_REMOTE_SKILL_TEST=1 npm run skill:test` 同时验证两件事：
 
 1. **功能**：Agent 能否只靠 mini-pm skill 完成一个完整项目生命周期。
 2. **性能**：记录 Pi 的 token、模型调用、工具输出和耗时，定位热点。
 
 测试不启动浏览器。HTML 只作为人类预览产物校验哈希，Agent 的编辑路径是
 `project-data.json` + `scripts/validate-project.mjs`。
+
+该测试会把 `bash` / `write` / `edit` 工具交给远程模型，默认拒绝运行；只在
+可丢弃环境中设置 `ALLOW_REMOTE_SKILL_TEST=1`。
 
 ## 覆盖场景
 
@@ -46,14 +49,14 @@ Pi 以 `--mode json` 运行，trace 保存为 JSONL，再由分析脚本生成�
 可选复制到固定目录：
 
 ```bash
-REPORT_DIR=reports npm run skill:test
+ALLOW_REMOTE_SKILL_TEST=1 REPORT_DIR=reports npm run skill:test
 ```
 
 验证发布产物：
 
 ```bash
 npm run skill:publish
-scripts/test-skill-e2e.sh dist/mini-pm
+ALLOW_REMOTE_SKILL_TEST=1 scripts/test-skill-e2e.sh dist/mini-pm
 ```
 
 ## 最近结果
