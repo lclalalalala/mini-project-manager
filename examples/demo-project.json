@@ -1,0 +1,162 @@
+{
+  "schemaVersion": "1.0.0",
+  "revision": 1,
+  "updatedAt": "2026-12-10T12:00:00+08:00",
+  "project": {
+    "id": "proj-demo",
+    "title": "官网改版（示例）",
+    "timezone": "Asia/Shanghai"
+  },
+  "tasks": [
+    {
+      "id": "demo-website",
+      "key": "WEB",
+      "title": "官网改版",
+      "type": "summary",
+      "parentId": null,
+      "order": 10,
+      "status": "doing",
+      "progress": 40,
+      "dependsOn": [],
+      "notes": "示例汇总任务：日期和进度由子任务自动计算。"
+    },
+    {
+      "id": "demo-req",
+      "key": "REQ",
+      "title": "需求与范围",
+      "type": "task",
+      "parentId": "demo-website",
+      "order": 10,
+      "status": "done",
+      "progress": 100,
+      "start": "2026-12-03",
+      "end": "2026-12-06",
+      "durationDays": 4,
+      "dependsOn": [],
+      "priority": "P1",
+      "tags": ["research"],
+      "notes": "确认目标用户、页面清单和验收标准。"
+    },
+    {
+      "id": "demo-design",
+      "key": "DESIGN",
+      "title": "视觉稿与组件规范",
+      "type": "task",
+      "parentId": "demo-website",
+      "order": 20,
+      "status": "doing",
+      "progress": 65,
+      "start": "2026-12-07",
+      "end": "2026-12-11",
+      "durationDays": 5,
+      "dependsOn": [
+        {
+          "taskId": "demo-req",
+          "type": "FS",
+          "lagDays": 0,
+          "lagUnit": "calendar"
+        }
+      ],
+      "priority": "P1",
+      "tags": ["design", "web"]
+    },
+    {
+      "id": "demo-build",
+      "key": "BUILD",
+      "title": "前端实现",
+      "type": "task",
+      "parentId": "demo-website",
+      "order": 30,
+      "status": "doing",
+      "progress": 25,
+      "start": "2026-12-10",
+      "end": "2026-12-16",
+      "durationDays": 7,
+      "dependsOn": [
+        {
+          "taskId": "demo-design",
+          "type": "FS",
+          "lagDays": 1,
+          "lagUnit": "working"
+        }
+      ],
+      "priority": "P0",
+      "tags": ["web", "frontend"]
+    },
+    {
+      "id": "demo-content",
+      "key": "CONTENT",
+      "title": "内容迁移与校对",
+      "type": "task",
+      "parentId": "demo-website",
+      "order": 40,
+      "status": "blocked",
+      "progress": 10,
+      "start": "2026-12-13",
+      "end": "2026-12-19",
+      "durationDays": 7,
+      "dependsOn": [
+        {
+          "taskId": "demo-req",
+          "type": "SS",
+          "lagDays": 2,
+          "lagUnit": "calendar"
+        }
+      ],
+      "priority": "P2",
+      "tags": ["content"]
+    },
+    {
+      "id": "demo-launch",
+      "key": "LAUNCH",
+      "title": "上线检查",
+      "type": "milestone",
+      "parentId": "demo-website",
+      "order": 50,
+      "status": "todo",
+      "progress": 0,
+      "start": "2026-12-20",
+      "end": "2026-12-20",
+      "durationDays": 1,
+      "dependsOn": [
+        {
+          "taskId": "demo-build",
+          "type": "FS",
+          "lagDays": 0,
+          "lagUnit": "working"
+        },
+        {
+          "taskId": "demo-content",
+          "type": "FS",
+          "lagDays": 0,
+          "lagUnit": "working"
+        }
+      ],
+      "priority": "P0",
+      "tags": ["release"]
+    },
+    {
+      "id": "demo-retro",
+      "key": "RETRO",
+      "title": "复盘与下一期排期",
+      "type": "task",
+      "parentId": null,
+      "order": 20,
+      "status": "todo",
+      "progress": 0,
+      "start": "2026-12-21",
+      "end": "2026-12-22",
+      "durationDays": 2,
+      "dependsOn": [
+        {
+          "taskId": "demo-launch",
+          "type": "FS",
+          "lagDays": 1,
+          "lagUnit": "working"
+        }
+      ],
+      "priority": "P3",
+      "tags": ["planning"]
+    }
+  ]
+}

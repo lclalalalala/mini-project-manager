@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="Mini Project Manager：完全离线的单 HTML 项目管理工具。"
+    />
+    <title>Mini Project Manager</title>
+  </head>
+  <body>
+    <svg class="icon-sprite" aria-hidden="true">
+      <symbol id="icon-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="icon-folder" viewBox="0 0 24 24">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+      </symbol>
+      <symbol id="icon-file-plus" viewBox="0 0 24 24">
+        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+        <path d="M14 3v5h5M12 12v6M9 15h6" />
+      </symbol>
+      <symbol id="icon-save" viewBox="0 0 24 24">
+        <path d="M5 3h11l3 3v15H5Z" />
+        <path d="M8 3v6h8V3M8 21v-7h8v7" />
+      </symbol>
+      <symbol id="icon-download" viewBox="0 0 24 24">
+        <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />
+      </symbol>
+      <symbol id="icon-upload" viewBox="0 0 24 24">
+        <path d="M12 21V9M7 14l5-5 5 5M4 3h16" />
+      </symbol>
+      <symbol id="icon-refresh" viewBox="0 0 24 24">
+        <path d="M20 7v5h-5M4 17v-5h5" />
+        <path d="M6.1 8A7 7 0 0 1 19 9M18 16a7 7 0 0 1-12.9-1" />
+      </symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6" />
+      </symbol>
+      <symbol id="icon-pencil" viewBox="0 0 24 24">
+        <path d="m4 20 4-1 11-11-3-3L5 16Z" />
+        <path d="m13 6 3 3" />
+      </symbol>
+      <symbol id="icon-chevron-right" viewBox="0 0 24 24">
+        <path d="m9 6 6 6-6 6" />
+      </symbol>
+      <symbol id="icon-chevron-down" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol id="icon-x" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="icon-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </symbol>
+      <symbol id="icon-moon" viewBox="0 0 24 24">
+        <path d="M20 15.2A8 8 0 0 1 8.8 4 8 8 0 1 0 20 15.2Z" />
+      </symbol>
+      <symbol id="icon-list" viewBox="0 0 24 24">
+        <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+      </symbol>
+      <symbol id="icon-board" viewBox="0 0 24 24">
+        <path d="M4 4h16v16H4Z" />
+        <path d="M9 4v16M15 4v16" />
+      </symbol>
+      <symbol id="icon-gantt" viewBox="0 0 24 24">
+        <path d="M4 5h9M4 10h14M4 15h7M4 20h12" />
+      </symbol>
+      <symbol id="icon-link" viewBox="0 0 24 24">
+        <path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1" />
+        <path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" />
+      </symbol>
+      <symbol id="icon-alert" viewBox="0 0 24 24">
+        <path d="M12 3 2.5 20h19Z" />
+        <path d="M12 9v5M12 17h.01" />
+      </symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24">
+        <path d="m4 12 5 5L20 6" />
+      </symbol>
+      <symbol id="icon-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 0 0-1.7-1L14.5 3h-5l-.4 2.5a7 7 0 0 0-1.7 1l-2.3-1-2 3.4L5 11a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 1.7 1l.4 2.5h5l.4-2.5a7 7 0 0 0 1.7-1l2.3 1 2-3.4L19 13a7 7 0 0 0 .1-1Z" />
+      </symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="6.5" />
+        <path d="m16 16 5 5" />
+      </symbol>
+      <symbol id="icon-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </symbol>
+      <symbol id="icon-spreadsheet" viewBox="0 0 24 24">
+        <path d="M4 4h16v16H4Z" />
+        <path d="M4 10h16M4 15h16M10 4v16" />
+      </symbol>
+      <symbol id="icon-file-text" viewBox="0 0 24 24">
+        <path d="M14 3H6v18h12V8Z" />
+        <path d="M14 3v5h4M9 12h6M9 16h6" />
+      </symbol>
+    </svg>
+
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">MP</div>
+          <div class="brand-copy">
+            <p class="brand-name">Mini Project Manager</p>
+            <p class="brand-project" id="project-title">未打开项目</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button class="btn btn-ghost" id="open-button" type="button" title="打开项目 JSON">
+            <svg class="icon" aria-hidden="true"><use href="#icon-folder"></use></svg>
+            <span>打开</span>
+          </button>
+          <button class="btn btn-ghost" id="new-button" type="button" title="新建项目">
+            <svg class="icon" aria-hidden="true"><use href="#icon-file-plus"></use></svg>
+            <span>新建</span>
+          </button>
+          <button class="btn btn-ghost" id="save-button" type="button" title="保存到 JSON（Ctrl/Cmd+S）">
+            <svg class="icon" aria-hidden="true"><use href="#icon-save"></use></svg>
+            <span>保存</span>
+          </button>
+          <div class="menu-wrap">
+            <button class="btn btn-ghost" id="more-button" type="button" aria-haspopup="true" aria-expanded="false">
+              <span>更多</span>
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
+            </button>
+            <div class="menu" id="more-menu" hidden>
+              <button type="button" data-menu-action="save-as">另存为 JSON</button>
+              <button type="button" data-menu-action="reload">重新加载文件</button>
+              <button type="button" data-menu-action="export-json">导出 JSON 副本</button>
+              <div class="menu-separator"></div>
+              <button type="button" data-menu-action="export-csv">导出 CSV</button>
+              <button type="button" data-menu-action="export-xlsx">导出 Excel (.xlsx)</button>
+              <div class="menu-separator"></div>
+              <button type="button" data-menu-action="project-settings">项目设置</button>
+              <button type="button" data-menu-action="forget-file">忘记当前文件</button>
+            </div>
+          </div>
+          <button class="icon-button theme-button" id="theme-button" type="button" aria-label="切换深色模式" title="切换深色模式">
+            <svg class="icon" aria-hidden="true"><use href="#icon-moon"></use></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="file-banner" id="file-banner" hidden>
+        <div class="file-banner-copy">
+          <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+          <div>
+            <strong id="file-banner-title">需要重新连接数据文件</strong>
+            <p id="file-banner-text"></p>
+          </div>
+        </div>
+        <div class="file-banner-actions">
+          <button class="btn btn-small btn-primary" id="reconnect-button" type="button">授权访问</button>
+          <button class="btn btn-small btn-ghost" id="banner-open-button" type="button">重新选择</button>
+        </div>
+      </div>
+
+      <section class="stats" id="stats" hidden aria-label="项目统计"></section>
+
+      <main class="workspace" id="workspace" hidden>
+        <div class="toolbar">
+          <div class="view-tabs" role="tablist" aria-label="视图">
+            <button class="view-tab" role="tab" data-view="list" type="button" aria-selected="true">
+              <svg class="icon" aria-hidden="true"><use href="#icon-list"></use></svg>列表
+            </button>
+            <button class="view-tab" role="tab" data-view="board" type="button" aria-selected="false">
+              <svg class="icon" aria-hidden="true"><use href="#icon-board"></use></svg>看板
+            </button>
+            <button class="view-tab" role="tab" data-view="gantt" type="button" aria-selected="false">
+              <svg class="icon" aria-hidden="true"><use href="#icon-gantt"></use></svg>甘特
+            </button>
+          </div>
+
+          <div class="filters">
+            <label class="search-field">
+              <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+              <input id="search-input" type="search" placeholder="搜索标题、key、标签、备注…" autocomplete="off" />
+            </label>
+            <select id="filter-status" aria-label="按状态筛选">
+              <option value="all">全部状态</option>
+              <option value="todo">待办</option>
+              <option value="doing">进行中</option>
+              <option value="blocked">受阻</option>
+              <option value="done">已完成</option>
+            </select>
+            <select id="filter-priority" aria-label="按优先级筛选">
+              <option value="all">全部优先级</option>
+              <option value="P0">P0 紧急</option>
+              <option value="P1">P1 高</option>
+              <option value="P2">P2 中</option>
+              <option value="P3">P3 低</option>
+            </select>
+            <select id="filter-type" aria-label="按类型筛选">
+              <option value="all">全部类型</option>
+              <option value="task">任务</option>
+              <option value="summary">汇总</option>
+              <option value="milestone">里程碑</option>
+            </select>
+            <select id="filter-tag" aria-label="按标签筛选">
+              <option value="all">全部标签</option>
+            </select>
+            <label class="check-field">
+              <input id="filter-overdue" type="checkbox" />
+              <span>仅逾期</span>
+            </label>
+            <button class="btn btn-ghost btn-small" id="clear-filters" type="button">清除</button>
+          </div>
+
+          <div class="toolbar-actions">
+            <button class="btn btn-primary" id="add-task-button" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+              新建任务
+            </button>
+          </div>
+        </div>
+
+        <div class="view-root" id="view-root"></div>
+      </main>
+
+      <section class="welcome" id="welcome">
+        <div class="welcome-card">
+          <p class="eyebrow">完全离线 · 单 HTML 应用</p>
+          <h1>把项目装进一个文件</h1>
+          <p class="welcome-lede">
+            应用本身是一个 HTML 文件，项目数据保存在同目录的 JSON 中。打开文件后即可管理任务、看板和甘特图；
+            Chromium 会在你授权后写回原文件。
+          </p>
+          <div class="welcome-actions">
+            <button class="btn btn-primary btn-large" id="welcome-new" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#icon-file-plus"></use></svg>
+              新建项目
+            </button>
+            <button class="btn btn-ghost btn-large" id="welcome-open" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#icon-folder"></use></svg>
+              打开 JSON
+            </button>
+            <button class="btn btn-ghost btn-large" id="welcome-demo" type="button">载入示例</button>
+          </div>
+          <div class="welcome-note" id="welcome-note">
+            <svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg>
+            <p>
+              浏览器安全模型不允许页面静默发现同目录文件。首次需要选择一次 JSON；之后会记住文件句柄，
+              但每次新会话仍可能需要你点一次“授权访问”。
+            </p>
+          </div>
+          <ul class="welcome-features">
+            <li><strong>任务树</strong><span>层级、依赖、标签、进度</span></li>
+            <li><strong>看板</strong><span>四列拖拽，键盘同样可操作</span></li>
+            <li><strong>甘特图</strong><span>任务条、里程碑、依赖连线</span></li>
+            <li><strong>导出</strong><span>CSV 与 Excel .xlsx</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <footer class="status-bar">
+        <div class="status-file">
+          <svg class="icon" aria-hidden="true"><use href="#icon-file-text"></use></svg>
+          <span id="file-name">未关联文件</span>
+        </div>
+        <div class="status-meta">
+          <span id="save-status">未保存</span>
+          <span class="dot" aria-hidden="true">·</span>
+          <span id="revision-status">revision 0</span>
+          <span class="dot" aria-hidden="true">·</span>
+          <button class="link-button" id="licenses-button" type="button">开源许可</button>
+        </div>
+      </footer>
+    </div>
+
+    <input id="file-input" type="file" accept="application/json,.json" hidden />
+
+    <dialog class="dialog" id="task-dialog"></dialog>
+    <dialog class="dialog dialog-sm" id="confirm-dialog"></dialog>
+    <dialog class="dialog dialog-sm" id="project-dialog"></dialog>
+    <dialog class="dialog dialog-sm" id="conflict-dialog"></dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
