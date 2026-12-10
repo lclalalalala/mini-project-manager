@@ -2,7 +2,7 @@ import { gantt } from "dhtmlx-gantt";
 import "dhtmlx-gantt/codebase/dhtmlxgantt.css";
 import type { Filters, ProjectDocument, ProjectTask } from "../types";
 import { filtersActive, isOverdue, visibleRows, type TaskRow } from "../filters";
-import { addDays, daysInclusive, formatRange, parseISODate, toISODate, todayISO } from "../model/date";
+import { addDays, daysInclusive, formatRange, parseISODate, toISODate, todayISO, workingDaysInclusive } from "../model/date";
 import type { ProjectStore } from "../store";
 import { escapeHtml, icon, showToast } from "../ui";
 
@@ -23,14 +23,18 @@ let currentOptions: GanttViewOptions | null = null;
 let taskClickHandler: string | number | null = null;
 let taskDragStartHandler: string | number | null = null;
 let taskDragHandler: string | number | null = null;
+let taskDragMoveHandler: string | number | null = null;
+let taskDragCancelHandler: string | number | null = null;
 let lastDragAt = 0;
 let pointerDown: { x: number; y: number } | null = null;
+let dragTooltip: HTMLElement | null = null;
 
 const LINK_TYPES = { FS: "0", SS: "1", FF: "2", SF: "3" } as const;
 
 export function renderGanttView(root: HTMLElement, options: GanttViewOptions): void {
   currentOptions = options;
   currentRoot = root;
+  hideGanttDragTooltip();
   const rows = visibleRows(options.document, options.filters);
 
   if (!rows.length) {
@@ -209,7 +213,16 @@ function initializeGantt(target: HTMLElement): void {
   detachGanttEvent(taskDragHandler);
   taskDragHandler = gantt.attachEvent("onAfterTaskDrag", (id, mode) => {
     lastDragAt = Date.now();
+    hideGanttDragTooltip();
     syncGanttDrag(String(id), mode);
+  });
+  detachGanttEvent(taskDragMoveHandler);
+  taskDragMoveHandler = gantt.attachEvent("onTaskDrag", (id, mode, task, _original, event) => {
+    showGanttDragTooltip(String(id), mode, task, event);
+  });
+  detachGanttEvent(taskDragCancelHandler);
+  taskDragCancelHandler = gantt.attachEvent("onTaskDragCancel", () => {
+    hideGanttDragTooltip();
   });
   target.addEventListener("mousedown", (event) => {
     if (event.button === 0) pointerDown = { x: event.clientX, y: event.clientY };
@@ -389,6 +402,59 @@ function dateValueToISO(value: unknown): string | null {
   return null;
 }
 
+function showGanttDragTooltip(
+  taskId: string,
+  mode: string,
+  task: { start_date?: unknown; end_date?: unknown; progress?: unknown },
+  event: Event
+): void {
+  const source = currentOptions?.store.getTask(taskId);
+  if (!source) return;
+
+  let text = "";
+  if (mode === "progress") {
+    const progress = Math.max(0, Math.min(100, Math.round(Number(task.progress) * 100)));
+    text = `进度 ${progress}%`;
+  } else {
+    const start = dateValueToISO(task.start_date);
+    let end = dateValueToISO(task.end_date);
+    if (!start || !end) return;
+    if (source.type === "milestone") {
+      end = start;
+    } else {
+      end = addDays(end, -1);
+      if (end < start) end = start;
+    }
+    text = `${formatRange(start, end)} · 自然日 ${daysInclusive(start, end)} 天 · 工作日 ${workingDaysInclusive(start, end)} 天`;
+  }
+
+  const tooltip = ensureDragTooltip();
+  tooltip.textContent = text;
+  tooltip.hidden = false;
+  if (event instanceof MouseEvent) {
+    const margin = 14;
+    const left = Math.min(event.clientX + margin, window.innerWidth - tooltip.offsetWidth - 8);
+    const top = Math.min(event.clientY + margin, window.innerHeight - tooltip.offsetHeight - 8);
+    tooltip.style.left = `${Math.max(8, left)}px`;
+    tooltip.style.top = `${Math.max(8, top)}px`;
+  }
+}
+
+function ensureDragTooltip(): HTMLElement {
+  if (dragTooltip) return dragTooltip;
+  const element = document.createElement("div");
+  element.className = "gantt-drag-tooltip";
+  element.setAttribute("role", "tooltip");
+  element.hidden = true;
+  document.body.append(element);
+  dragTooltip = element;
+  return element;
+}
+
+function hideGanttDragTooltip(): void {
+  if (dragTooltip) dragTooltip.hidden = true;
+}
+
 function readScrollState(): { x: number; y: number } | null {
   try {
     return gantt.getScrollState();
@@ -411,4 +477,5 @@ export function destroyGantt(): void {
   // after the old container is removed; calling destructor() here prevents
   // a later gantt.init() from rendering again.
   host = null;
+  hideGanttDragTooltip();
 }
