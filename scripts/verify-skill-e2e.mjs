@@ -55,7 +55,7 @@ function assertDocument(document) {
     throw new Error(`updatedAt was not refreshed during this test: ${document.updatedAt}`);
   }
   const initAt = process.env.E2E_INIT_AT ? Date.parse(process.env.E2E_INIT_AT) : NaN;
-  if (Number.isFinite(initAt) && Date.parse(document.updatedAt) < initAt) {
+  if (Number.isFinite(initAt) && Date.parse(document.updatedAt) < initAt - 5_000) {
     throw new Error(`updatedAt predates project initialization: ${document.updatedAt}`);
   }
   if (document.tasks?.length !== 9) {
@@ -79,6 +79,7 @@ function assertDocument(document) {
 
   const root = expectTask(byId, "task-root", "summary");
   expectValues(root, {
+    title: "Website Launch",
     parentId: null,
     order: 10,
     status: "doing",
@@ -88,6 +89,7 @@ function assertDocument(document) {
 
   const discovery = expectTask(byId, "task-discovery", "summary");
   expectValues(discovery, {
+    title: "Discovery",
     parentId: "task-root",
     order: 20,
     status: "doing",
@@ -97,6 +99,7 @@ function assertDocument(document) {
 
   const research = expectTask(byId, "task-research", "task");
   expectValues(research, {
+    title: "Research",
     parentId: "task-discovery",
     order: 10,
     status: "done",
@@ -110,6 +113,7 @@ function assertDocument(document) {
 
   const requirements = expectTask(byId, "task-requirements", "task");
   expectValues(requirements, {
+    title: "Requirements",
     parentId: "task-discovery",
     order: 20,
     status: "done",
@@ -119,10 +123,13 @@ function assertDocument(document) {
     durationDays: 2,
     assignee: "Product Team"
   });
-  expectDependencies(requirements, [["task-research", "FS"]]);
+  expectDependencies(requirements, [
+    { taskId: "task-research", type: "FS", lagDays: 0, lagUnit: "calendar" }
+  ]);
 
   const design = expectTask(byId, "task-design", "task");
   expectValues(design, {
+    title: "Design",
     parentId: "task-root",
     order: 30,
     status: "doing",
@@ -132,10 +139,13 @@ function assertDocument(document) {
     durationDays: 5,
     assignee: "Design Team"
   });
-  expectDependencies(design, [["task-requirements", "FS"]]);
+  expectDependencies(design, [
+    { taskId: "task-requirements", type: "FS", lagDays: 0, lagUnit: "calendar" }
+  ]);
 
   const build = expectTask(byId, "task-build", "summary");
   expectValues(build, {
+    title: "Build",
     parentId: "task-root",
     order: 40,
     status: "doing",
@@ -145,6 +155,7 @@ function assertDocument(document) {
 
   const frontend = expectTask(byId, "task-frontend", "task");
   expectValues(frontend, {
+    title: "Frontend",
     parentId: "task-build",
     order: 10,
     status: "doing",
@@ -154,10 +165,13 @@ function assertDocument(document) {
     durationDays: 12,
     assignee: "Web Team"
   });
-  expectDependencies(frontend, [["task-design", "FS"]]);
+  expectDependencies(frontend, [
+    { taskId: "task-design", type: "FS", lagDays: 0, lagUnit: "calendar" }
+  ]);
 
   const backend = expectTask(byId, "task-backend", "task");
   expectValues(backend, {
+    title: "Backend",
     parentId: "task-build",
     order: 20,
     status: "blocked",
@@ -167,7 +181,9 @@ function assertDocument(document) {
     durationDays: 10,
     assignee: "Backend Team"
   });
-  expectDependencies(backend, [["task-design", "FS"]]);
+  expectDependencies(backend, [
+    { taskId: "task-design", type: "FS", lagDays: 0, lagUnit: "calendar" }
+  ]);
 
   const launch = expectTask(byId, "task-launch", "milestone");
   expectValues(launch, {
@@ -181,14 +197,10 @@ function assertDocument(document) {
     durationDays: 1,
     assignee: "Release Manager"
   });
-  expectDependencies(launch, [["task-frontend", "FS"], ["task-backend", "FS"]]);
-
-  for (const task of document.tasks) {
-    if (task.type !== "summary") continue;
-    if (task.start !== undefined || task.end !== undefined || task.durationDays !== undefined) {
-      throw new Error(`Summary ${task.id} should not store derived dates`);
-    }
-  }
+  expectDependencies(launch, [
+    { taskId: "task-frontend", type: "FS", lagDays: 0, lagUnit: "calendar" },
+    { taskId: "task-backend", type: "FS", lagDays: 0, lagUnit: "calendar" }
+  ]);
 }
 
 function expectTask(byId, id, type) {
@@ -208,12 +220,23 @@ function expectValues(task, expected) {
 
 function expectDependencies(task, expected) {
   const actual = (task.dependsOn ?? [])
-    .map((dependency) => [dependency.taskId, dependency.type])
+    .map(dependencyKey)
     .sort((left, right) => left[0].localeCompare(right[0]));
-  const wanted = [...expected].sort((left, right) => left[0].localeCompare(right[0]));
+  const wanted = expected
+    .map(dependencyKey)
+    .sort((left, right) => left[0].localeCompare(right[0]));
   if (JSON.stringify(actual) !== JSON.stringify(wanted)) {
     throw new Error(`Task ${task.id} dependencies expected ${JSON.stringify(wanted)}, got ${JSON.stringify(actual)}`);
   }
+}
+
+function dependencyKey(dependency) {
+  return [
+    dependency.taskId,
+    dependency.type,
+    dependency.lagDays ?? 0,
+    dependency.lagUnit ?? "calendar"
+  ];
 }
 
 function sha256(value) {

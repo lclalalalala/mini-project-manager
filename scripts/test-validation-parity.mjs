@@ -179,6 +179,18 @@ function buildCases(base) {
       })
     },
     {
+      name: "blank-updated-at",
+      document: mutate(base, (document) => {
+        document.updatedAt = "   ";
+      })
+    },
+    {
+      name: "non-iso-updated-at",
+      document: mutate(base, (document) => {
+        document.updatedAt = "March 1, 2026";
+      })
+    },
+    {
       name: "missing-parent",
       document: mutate(base, (document) => {
         task(document, "demo-design").parentId = "missing-parent";

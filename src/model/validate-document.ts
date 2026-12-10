@@ -6,6 +6,15 @@ import { normalizeDocument } from "./normalize";
 import { issuesFromZod } from "./validation";
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD");
+const timestampString = z.string()
+  .trim()
+  .min(1, "updatedAt 不能为空")
+  .refine(
+    (value) =>
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+      && !Number.isNaN(Date.parse(value)),
+    "updatedAt 必须是带时区的 ISO 8601 时间"
+  );
 
 const dependencySchema = z.object({
   taskId: z.string().min(1),
@@ -42,7 +51,7 @@ const projectSchema = z.object({
 const documentSchema = z.object({
   schemaVersion: z.literal("1.0.0"),
   revision: z.number().int().min(0),
-  updatedAt: z.string().min(1),
+  updatedAt: timestampString,
   project: projectSchema,
   tasks: z.array(taskSchema),
   extensions: z.record(z.string(), z.unknown()).optional()
@@ -66,7 +75,6 @@ export function validateProjectDocument(raw: unknown): ProjectValidationResult {
   const warnings: ValidationIssue[] = [];
 
   collectWarnings(raw, warnings);
-  collectUpdatedAtIssue(raw, errors);
 
   const parsed = documentSchema.safeParse(raw);
   if (!parsed.success) {
@@ -101,16 +109,6 @@ function collectRawMilestoneIssues(document: ProjectDocument, errors: Validation
         message: `里程碑 ${task.title} 的结束日期必须等于开始日期`
       });
     }
-  }
-}
-
-function collectUpdatedAtIssue(raw: unknown, errors: ValidationIssue[]): void {
-  if (!isRecord(raw) || typeof raw.updatedAt !== "string" || !raw.updatedAt.trim()) return;
-  if (Number.isNaN(Date.parse(raw.updatedAt))) {
-    errors.push({
-      code: "updated-at-format",
-      message: "updatedAt is not parseable as a date."
-    });
   }
 }
 

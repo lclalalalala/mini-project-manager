@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test:smoke": "node scripts/smoke.mjs",
     "test:save": "node scripts/test-save-race.mjs",
+    "test:init": "node scripts/test-skill-init.mjs",
     "validator:build": "node scripts/build-validator.mjs",
     "test:validation": "node scripts/test-validation-parity.mjs",
     "skill:publish": "node scripts/publish-skill.mjs",

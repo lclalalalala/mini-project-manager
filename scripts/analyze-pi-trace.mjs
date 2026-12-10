@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFile, stat, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { homedir } from "node:os";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 
 const args = process.argv.slice(2);
 const traceArg = positional(args);
@@ -11,8 +12,10 @@ if (!traceArg) {
 const tracePath = resolve(traceArg);
 const jsonOut = option(args, "--json");
 const markdownOut = option(args, "--markdown");
-const skillDir = option(args, "--skill-dir");
-const projectDir = option(args, "--project-dir");
+const skillDirOption = option(args, "--skill-dir");
+const projectDirOption = option(args, "--project-dir");
+const skillDir = skillDirOption ? resolve(skillDirOption) : null;
+const projectDir = projectDirOption ? resolve(projectDirOption) : null;
 const strict = args.includes("--strict");
 const events = (await readFile(tracePath, "utf8"))
   .split(/\r?\n/)
@@ -153,10 +156,16 @@ for (const event of events) {
     }
     if (name === "find" || name === "grep" || name === "rg") {
       const path = String(callInfo.arguments?.path ?? "");
-      if (path === "/" || path === "~" || /^\/(Users|home|root)(\/|$)/.test(path)) {
+      if (path && isBroadSearchPath(path)) {
         broadFilesystemSearch = true;
       }
-      if (name !== "find" && /project-manager\.html/i.test(path)) {
+      if (
+        name !== "find"
+        && (
+          /project-manager\.html/i.test(path)
+          || mentionsHtmlContent(text)
+        )
+      ) {
         readHtmlAsset = true;
       }
     }
@@ -165,15 +174,16 @@ for (const event of events) {
       const touchesHtml = /project-manager\.html/i.test(command);
       const shellReader = /\b(cat|head|tail|sed|less|more|grep|rg|awk)\b/i.test(command);
       const codeReader = /\b(node|python|python3|perl|ruby|php|deno|bun)\b[^\n]*(readFile|readFileSync|open\s*\(|fs\.|read_text)/i.test(command);
-      if (touchesHtml && (shellReader || codeReader)) {
+      if (
+        (touchesHtml && (shellReader || codeReader))
+        || (shellReader && mentionsHtmlContent(text))
+      ) {
         readHtmlAsset = true;
       }
       if (touchesHtml && /(^|\s)(>|>>|tee|cp|mv|sed\s+-i)\b|\bopen\s*\([^)]*["']w["']|\bwriteFile\b/i.test(command)) {
         modifiedHtmlAsset = true;
       }
-      const broadFind = /\bfind\s+(\/|~)(\s|$)/.test(command) || /\bfind\s+\/(Users|home|root)(\/|\s|$)/.test(command);
-      const broadGrep = /\b(grep|rg)\s+-R\b[^\n]*\s(\/|~)(\s|$)/.test(command) || /\b(grep|rg)\s+-R\b[^\n]*\s\/(Users|home|root)(\/|\s|$)/.test(command);
-      if (broadFind || broadGrep) {
+      if (bashSearchesBroadly(command)) {
         broadFilesystemSearch = true;
       }
     }
@@ -320,6 +330,75 @@ function option(values, name) {
 
 function number(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function isBroadSearchPath(value) {
+  const path = normalizeSearchPath(value);
+  if (!path) return false;
+  const roots = [projectDir, skillDir].filter(Boolean);
+  if (roots.length) return !roots.some((root) => isWithin(root, path));
+  return path === "/" || path === homedir() || /^\/(?:Users|home|root)\/[^/]+\/?$/.test(path);
+}
+
+function normalizeSearchPath(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  if (raw === "~") return homedir();
+  if (raw.startsWith("~/")) return resolve(homedir(), raw.slice(2));
+  if (!isAbsolute(raw)) return resolve(projectDir ?? process.cwd(), raw);
+  return resolve(raw);
+}
+
+function isWithin(root, path) {
+  const nested = relative(root, path);
+  return nested === "" || (!nested.startsWith("..") && !isAbsolute(nested));
+}
+
+function mentionsHtmlContent(text) {
+  return /(?:^|[\r\n\s"'`(])(?:\S*\/)?project-manager\.html(?::\d+|[\r\n]|$)/im.test(String(text));
+}
+
+function bashSearchesBroadly(command) {
+  const tokens = shellTokens(command);
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token === "find") {
+      const target = findTarget(tokens, index + 1);
+      if (target && isBroadSearchPath(target)) return true;
+      continue;
+    }
+    if (token !== "grep" && token !== "rg") continue;
+    const recursive = token === "rg"
+      || tokens.slice(index + 1).some((value) => value === "-R" || value === "-r" || value === "--recursive");
+    if (!recursive) continue;
+    const operands = tokens.slice(index + 1).filter((value) => !value.startsWith("-"));
+    for (const target of operands.slice(1)) {
+      if (isBroadSearchPath(target)) return true;
+    }
+  }
+  return false;
+}
+
+function findTarget(tokens, start) {
+  const optionsWithValue = new Set([
+    "-name", "-iname", "-path", "-ipath", "-type", "-maxdepth", "-mindepth",
+    "-newer", "-size", "-user", "-group", "-perm", "-mtime", "-atime", "-ctime"
+  ]);
+  for (let index = start; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token.startsWith("-")) {
+      if (optionsWithValue.has(token)) index += 1;
+      continue;
+    }
+    return token;
+  }
+  return null;
+}
+
+function shellTokens(command) {
+  return [...String(command).matchAll(/(?:"([^"]*)"|'([^']*)'|([^\s;&|]+))/g)]
+    .map((match) => match[1] ?? match[2] ?? match[3])
+    .filter(Boolean);
 }
 
 function eventTimestamp(event) {

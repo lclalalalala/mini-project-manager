@@ -4436,7 +4436,7 @@ function nc(e) {
 	}));
 }
 // src/model/validate-document.ts
-var rc = Y().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), ic = as({
+var rc = Y().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), ic = Y().trim().min(1, "updatedAt 不能为空").refine((e) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(e) && !Number.isNaN(Date.parse(e)), "updatedAt 必须是带时区的 ISO 8601 时间"), ac = as({
 	taskId: Y().min(1),
 	type: Z([
 		"FS",
@@ -4446,7 +4446,7 @@ var rc = Y().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), ic = as
 	]),
 	lagDays: Yo().finite().optional(),
 	lagUnit: Z(["calendar", "working"]).optional()
-}).passthrough(), ac = as({
+}).passthrough(), oc = as({
 	id: Y().min(1),
 	key: Y().optional(),
 	title: Y(),
@@ -4467,7 +4467,7 @@ var rc = Y().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), ic = as
 	start: rc.optional(),
 	end: rc.optional(),
 	durationDays: Yo().int().min(1).optional(),
-	dependsOn: rs(ic),
+	dependsOn: rs(ac),
 	priority: Z([
 		"P0",
 		"P1",
@@ -4477,29 +4477,29 @@ var rc = Y().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), ic = as
 	assignee: Y().max(80).optional(),
 	notes: Y().optional(),
 	tags: rs(Y()).optional()
-}).passthrough(), oc = as({
+}).passthrough(), sc = as({
 	id: Y().min(1),
 	title: Y().min(1),
 	timezone: Y().min(1)
-}).passthrough(), sc = as({
+}).passthrough(), cc = as({
 	schemaVersion: ms("1.0.0"),
 	revision: Yo().int().min(0),
-	updatedAt: Y().min(1),
-	project: oc,
-	tasks: rs(ac),
+	updatedAt: ic,
+	project: sc,
+	tasks: rs(oc),
 	extensions: ds(Y(), $o()).optional()
 }).passthrough();
-function cc(e) {
+function lc(e) {
 	let t = [], n = [];
-	dc(e, n), uc(e, t);
-	let r = sc.safeParse(e);
+	dc(e, n);
+	let r = cc.safeParse(e);
 	if (!r.success) return t.push(...nc(r.error)), {
 		ok: !1,
 		errors: t,
 		warnings: n
 	};
 	let i = r.data;
-	lc(i, t);
+	uc(i, t);
 	let a = tc(i);
 	return t.push(...Ys(a)), t.length ? {
 		ok: !1,
@@ -4512,7 +4512,7 @@ function cc(e) {
 		warnings: n
 	};
 }
-function lc(e, t) {
+function uc(e, t) {
 	for (let n of e.tasks) n.type === "milestone" && n.end && (Q(n.end) || t.push({
 		code: "invalid-end",
 		taskId: n.id,
@@ -4522,12 +4522,6 @@ function lc(e, t) {
 		taskId: n.id,
 		message: `里程碑 ${n.title} 的结束日期必须等于开始日期`
 	}));
-}
-function uc(e, t) {
-	pc(e) && typeof e.updatedAt == "string" && e.updatedAt.trim() && Number.isNaN(Date.parse(e.updatedAt)) && t.push({
-		code: "updated-at-format",
-		message: "updatedAt is not parseable as a date."
-	});
 }
 function dc(e, t) {
 	pc(e) && Array.isArray(e.tasks) && e.tasks.forEach((e, n) => {
@@ -4566,7 +4560,7 @@ try {
 		});
 	}
 	if (!$.length) {
-		let e = cc(n);
+		let e = lc(n);
 		$ = e.errors, yc = e.warnings;
 	}
 } catch (e) {

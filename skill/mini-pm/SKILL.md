@@ -87,7 +87,8 @@ Either form creates:
 ```
 
 Use `--force` only when the user explicitly asks to overwrite an existing
-workspace.
+workspace. Without `--force`, existing `THIRD_PARTY_NOTICES.md` and `licenses/`
+are preserved as-is.
 
 Do not read or grep `init-project.mjs` or `validate-project.mjs`; run them.
 

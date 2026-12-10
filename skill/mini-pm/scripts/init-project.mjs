@@ -45,8 +45,8 @@ if (!options.force) {
 
 await mkdir(projectDir, { recursive: true });
 await cp(assetHtml, htmlFile, { force: true });
-await copyOptional(join(assetsDir, "THIRD_PARTY_NOTICES.md"), join(projectDir, "THIRD_PARTY_NOTICES.md"));
-await copyOptional(join(assetsDir, "licenses"), join(projectDir, "licenses"));
+await copyOptional(join(assetsDir, "THIRD_PARTY_NOTICES.md"), join(projectDir, "THIRD_PARTY_NOTICES.md"), options.force);
+await copyOptional(join(assetsDir, "licenses"), join(projectDir, "licenses"), options.force);
 
 const document = {
   schemaVersion: "1.0.0",
@@ -116,8 +116,9 @@ async function ensureFile(path, message) {
   }
 }
 
-async function copyOptional(source, target) {
+async function copyOptional(source, target, force) {
   if (!(await exists(source))) return;
+  if (!force && (await exists(target))) return;
   await cp(source, target, { recursive: true, force: true });
 }
 

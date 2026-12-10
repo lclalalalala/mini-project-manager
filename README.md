@@ -170,6 +170,7 @@ npm run validator:build  # 只重新生成独立校验器
 
 ```bash
 npm run test:validation  # 浏览器 / CLI 校验一致性，不启动浏览器
+npm run test:init        # skill 初始化不覆盖已有通知和许可证文件
 npm run test:smoke       # 对构建后的 file:// 应用做 Playwright smoke test
 npm run test:save        # 保存期间切换项目 / 编辑的并发回归测试
 ALLOW_REMOTE_SKILL_TEST=1 npm run skill:test  # Pi 功能 E2E + 性能报告
