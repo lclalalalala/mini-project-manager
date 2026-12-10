@@ -476,7 +476,9 @@ function positionTodayLine(): void {
   if (!dataArea) return;
 
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // Place the marker at midday so it sits in the middle of today's column
+  // instead of on the left edge of the day.
+  today.setHours(12, 0, 0, 0);
   const start = gantt.config.start_date as Date | null | undefined;
   const end = gantt.config.end_date as Date | null | undefined;
   const existing = dataArea.querySelector<HTMLElement>(".mpm-today-line");
