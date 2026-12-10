@@ -30,7 +30,7 @@
 
 | 层 | 选型 | 作用 |
 | --- | --- | --- |
-| Gantt | DHTMLX Gantt Community Edition 10.1.1（MIT） | 时间轴、层级任务、里程碑、四类依赖、进度 |
+| Gantt | DHTMLX Gantt Community Edition 10.1.1（MIT） | 时间轴、层级任务、里程碑、四类依赖、进度、拖动与缩放 |
 | Kanban | SortableJS + 自定义 DOM | 同列排序、跨列移动，事件回写 `status` 与 `order` |
 | 任务列表 | 原生 HTML table/tree | MVP 的增删改、层级展开与折叠 |
 | 校验 | Zod / Zod Mini | JSON 解析后的对象结构校验与清晰的错误信息 |
