@@ -77,6 +77,7 @@ Optional fields:
 
 - requires `start`
 - requires `end === start`
+- `end` may be omitted and is derived from `start`
 - `durationDays` should be `1`
 
 ## Dates

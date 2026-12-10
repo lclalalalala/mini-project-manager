@@ -15,6 +15,22 @@ if [[ "${ALLOW_REMOTE_SKILL_TEST:-}" != "1" ]]; then
   exit 2
 fi
 
+hash_file() {
+  shasum -a 256 "$1" | awk '{print $1}'
+}
+
+verify_unchanged() {
+  local label="$1"
+  local path="$2"
+  local expected="$3"
+  local actual
+  actual="$(hash_file "$path")"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "Refusing to continue: $label was modified during the agent run." >&2
+    exit 1
+  fi
+}
+
 if [[ "$SKILL_DIR" != /* ]]; then
   SKILL_DIR="$ROOT/$SKILL_DIR"
 fi
@@ -36,6 +52,12 @@ PERF_JSON="$TEST_ROOT/performance.json"
 PERF_MD="$TEST_ROOT/performance.md"
 E2E_STARTED_AT="$(node -p 'new Date().toISOString()')"
 export E2E_STARTED_AT
+EXPECTED_INIT_SHA="$(hash_file "$SKILL_DIR/scripts/init-project.mjs")"
+EXPECTED_VALIDATOR_SHA="$(hash_file "$SKILL_DIR/scripts/validate-project.mjs")"
+EXPECTED_VERIFIER_SHA="$(hash_file "$ROOT/scripts/verify-skill-e2e.mjs")"
+EXPECTED_ANALYZER_SHA="$(hash_file "$ROOT/scripts/analyze-pi-trace.mjs")"
+EXPECTED_SKILL_HTML_SHA="$(hash_file "$SKILL_DIR/assets/project-manager.html")"
+export E2E_SKILL_HTML_SHA="$EXPECTED_SKILL_HTML_SHA"
 
 echo "TEST_ROOT=$TEST_ROOT"
 echo "SKILL_DIR=$SKILL_DIR"
@@ -169,6 +191,12 @@ if [[ "$PI_STATUS" -ne 0 ]]; then
   cat "$PI_STDERR" >&2
   exit 1
 fi
+
+verify_unchanged "init-project.mjs" "$SKILL_DIR/scripts/init-project.mjs" "$EXPECTED_INIT_SHA"
+verify_unchanged "validate-project.mjs" "$SKILL_DIR/scripts/validate-project.mjs" "$EXPECTED_VALIDATOR_SHA"
+verify_unchanged "verify-skill-e2e.mjs" "$ROOT/scripts/verify-skill-e2e.mjs" "$EXPECTED_VERIFIER_SHA"
+verify_unchanged "analyze-pi-trace.mjs" "$ROOT/scripts/analyze-pi-trace.mjs" "$EXPECTED_ANALYZER_SHA"
+verify_unchanged "project-manager.html asset" "$SKILL_DIR/assets/project-manager.html" "$EXPECTED_SKILL_HTML_SHA"
 
 VALIDATE_STATUS=0
 if ! node "$SKILL_DIR/scripts/validate-project.mjs" "$PROJECT_DIR/project-data.json"; then

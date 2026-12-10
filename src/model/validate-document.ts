@@ -86,27 +86,20 @@ export function validateProjectDocument(raw: unknown): ProjectValidationResult {
 function collectRawMilestoneIssues(document: ProjectDocument, errors: ValidationIssue[]): void {
   for (const task of document.tasks) {
     if (task.type !== "milestone") continue;
-    if (!task.end) {
+    if (!task.end) continue;
+    if (!parseISODate(task.end)) {
       errors.push({
-        code: "milestone-end",
+        code: "invalid-end",
         taskId: task.id,
-        message: `里程碑 ${task.title} 缺少结束日期`
+        message: `任务 ${task.title} 的结束日期无效`
       });
-    } else {
-      if (!parseISODate(task.end)) {
-        errors.push({
-          code: "invalid-end",
-          taskId: task.id,
-          message: `任务 ${task.title} 的结束日期无效`
-        });
-      }
-      if (task.start && task.start !== task.end) {
-        errors.push({
-          code: "milestone-range",
-          taskId: task.id,
-          message: `里程碑 ${task.title} 的结束日期必须等于开始日期`
-        });
-      }
+    }
+    if (task.start && task.start !== task.end) {
+      errors.push({
+        code: "milestone-range",
+        taskId: task.id,
+        message: `里程碑 ${task.title} 的结束日期必须等于开始日期`
+      });
     }
   }
 }

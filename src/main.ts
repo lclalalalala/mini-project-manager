@@ -151,36 +151,43 @@ function bindEvents(): void {
 }
 
 async function restoreLastFile(): Promise<void> {
+  const restoreEpoch = documentEpoch;
   const handle = await loadHandle();
+  if (documentEpoch !== restoreEpoch) return;
   if (!handle) {
     showWelcome();
     updateStatusBar();
     return;
   }
 
-  fileHandle = handle;
-  fileName = handle.name;
+  let state: FileState["permission"];
   try {
-    permission = await queryPermission(handle);
+    state = await queryPermission(handle);
   } catch {
-    permission = "unavailable";
+    state = "unavailable";
   }
-  updateStatusBar();
+  if (documentEpoch !== restoreEpoch) return;
 
-  if (permission === "granted") {
+  if (state === "granted") {
     try {
       const text = await readHandle(handle);
+      if (documentEpoch !== restoreEpoch) return;
       const document = parseProjectText(text);
+      if (documentEpoch !== restoreEpoch) return;
       activateDocument(document, {
         handle,
         name: handle.name,
         dirty: false,
-        permission,
+        permission: state,
         savedAt: new Date().toISOString()
       });
       showToast(`已恢复 ${handle.name}`);
       return;
     } catch (error) {
+      if (documentEpoch !== restoreEpoch) return;
+      fileHandle = handle;
+      fileName = handle.name;
+      permission = state;
       showWelcome();
       showBanner("无法读取上次文件", `${handle.name} 可能已被移动、删除或内容无效。请重新选择。`, true);
       showToast(errorMessage(error), "error");
@@ -189,10 +196,14 @@ async function restoreLastFile(): Promise<void> {
     }
   }
 
+  fileHandle = handle;
+  fileName = handle.name;
+  permission = state;
+  updateStatusBar();
   showWelcome();
-  if (permission === "prompt") {
+  if (state === "prompt") {
     showBanner("继续上次项目", `浏览器需要你再次授权访问 “${handle.name}”。`, true);
-  } else if (permission === "denied") {
+  } else if (state === "denied") {
     showBanner("上次文件的权限已被拒绝", `请重新选择 “${handle.name}” 或打开其他 JSON。`, false);
   } else {
     showBanner("需要重新连接文件", "当前浏览器或文件系统不允许继续访问上次的 JSON。", false);
@@ -218,6 +229,7 @@ async function reconnectHandle(): Promise<void> {
       hideBanner();
       updateStatusBar();
       showToast("已重新获得文件访问权限");
+      if (dirty) scheduleAutoSave();
       return;
     }
 
@@ -239,9 +251,11 @@ async function reconnectHandle(): Promise<void> {
 
 async function openProject(): Promise<void> {
   if (dirty && !(await confirmDiscard("打开其他文件"))) return;
+  const openEpoch = documentEpoch;
   try {
     if (canUseFilePicker()) {
       const picked = await pickProjectFile();
+      if (documentEpoch !== openEpoch) return;
       const document = parseProjectText(picked.text);
       let state = await queryPermission(picked.handle);
       if (state === "prompt") {
@@ -251,6 +265,7 @@ async function openProject(): Promise<void> {
           state = "prompt";
         }
       }
+      if (documentEpoch !== openEpoch) return;
       activateDocument(document, {
         handle: picked.handle,
         name: picked.handle.name,
@@ -269,6 +284,7 @@ async function openProject(): Promise<void> {
     const file = await chooseFileViaInput();
     if (!file) return;
     const document = parseProjectText(await file.text());
+    if (documentEpoch !== openEpoch) return;
     activateDocument(document, {
       handle: null,
       name: file.name,
@@ -285,6 +301,7 @@ async function openProject(): Promise<void> {
 
 async function createProject(): Promise<void> {
   if (dirty && !(await confirmDiscard("新建项目"))) return;
+  const createEpoch = documentEpoch;
   const document = createEmptyDocument();
   try {
     if (canUseSavePicker()) {
@@ -298,6 +315,7 @@ async function createProject(): Promise<void> {
           state = "prompt";
         }
       }
+      if (documentEpoch !== createEpoch) return;
       activateDocument(document, {
         handle,
         name: handle.name,
@@ -330,7 +348,9 @@ async function createProject(): Promise<void> {
 }
 
 async function loadDemo(): Promise<void> {
+  const demoEpoch = documentEpoch;
   if (dirty && !(await confirmDiscard("载入示例"))) return;
+  if (documentEpoch !== demoEpoch) return;
   const document = createDemoDocument();
   activateDocument(document, {
     handle: null,
@@ -343,7 +363,7 @@ async function loadDemo(): Promise<void> {
 }
 
 function activateDocument(
-  document: Parameters<ProjectStore["replaceDocument"]>[0],
+  projectDocument: Parameters<ProjectStore["replaceDocument"]>[0],
   options: {
     handle: FileSystemFileHandle | null;
     name: string;
@@ -353,9 +373,10 @@ function activateDocument(
   }
 ): void {
   documentEpoch += 1;
+  document.querySelector<HTMLDialogElement>("#task-dialog")?.close();
   unsubscribeStore?.();
   unsubscribeStore = null;
-  store = new ProjectStore(document);
+  store = new ProjectStore(projectDocument);
   unsubscribeStore = store.subscribe(onDocumentChanged);
   fileHandle = options.handle;
   fileName = options.name;
@@ -578,6 +599,7 @@ async function doSave(allowPrompt: boolean): Promise<void> {
     hideBanner();
     if (allowPrompt) showToast(`已保存到 ${handle.name}`);
   } catch (error) {
+    if (!isCurrentSave(saveStore, handle, saveEpoch)) return;
     dirty = true;
     if (error instanceof ProjectConflictError) {
       autoSaveBlocked = true;
@@ -590,6 +612,9 @@ async function doSave(allowPrompt: boolean): Promise<void> {
     }
   } finally {
     saving = false;
+    if (dirty && store && fileHandle && permission === "granted" && !autoSaveBlocked) {
+      scheduleAutoSave();
+    }
     updateStatusBar();
   }
 }
@@ -598,7 +623,11 @@ function scheduleAutoSave(): void {
   window.clearTimeout(saveTimer);
   if (!store || !fileHandle || autoSaveBlocked) return;
   saveTimer = window.setTimeout(() => {
-    if (!store || !fileHandle || !dirty || saving || autoSaveBlocked) return;
+    if (!store || !fileHandle || !dirty || autoSaveBlocked) return;
+    if (saving) {
+      scheduleAutoSave();
+      return;
+    }
     const state = permission === "granted";
     if (!state) {
       showBanner("自动保存需要授权", `浏览器没有 “${fileName}” 的写入权限。点击授权后继续。`, true);
@@ -648,11 +677,13 @@ async function saveAs(): Promise<void> {
       return;
     }
     if (documentEpoch !== saveEpoch || store !== saveStore) return;
+    const nextPermission = await queryPermission(handle);
+    if (documentEpoch !== saveEpoch || store !== saveStore) return;
     if (saveStore.generation !== generation) {
       saveStore.markSavedRevision(snapshot);
       fileHandle = handle;
       fileName = handle.name;
-      permission = await queryPermission(handle);
+      permission = nextPermission;
       dirty = true;
       savedAt = new Date().toISOString();
       autoSaveBlocked = false;
@@ -671,7 +702,7 @@ async function saveAs(): Promise<void> {
     }
     fileHandle = handle;
     fileName = handle.name;
-    permission = await queryPermission(handle);
+    permission = nextPermission;
     dirty = false;
     savedAt = new Date().toISOString();
     autoSaveBlocked = false;
@@ -705,6 +736,10 @@ async function reloadFromFile(): Promise<void> {
     await openProject();
     return;
   }
+  if (saving) {
+    showToast("正在保存，请稍后再重新加载");
+    return;
+  }
   if (dirty) {
     const confirmed = await confirmAction({
       title: "重新加载文件",
@@ -717,11 +752,16 @@ async function reloadFromFile(): Promise<void> {
   const reloadStore = store;
   const reloadHandle = fileHandle;
   const reloadEpoch = documentEpoch;
+  const reloadGeneration = reloadStore.generation;
   try {
     const state = await ensurePermission(reloadHandle, true);
     if (store !== reloadStore || fileHandle !== reloadHandle || documentEpoch !== reloadEpoch) return;
     const text = await readHandle(reloadHandle);
     if (store !== reloadStore || fileHandle !== reloadHandle || documentEpoch !== reloadEpoch) return;
+    if (reloadStore.generation !== reloadGeneration) {
+      showToast("重新加载期间项目已修改，已取消");
+      return;
+    }
     const document = parseProjectText(text);
     const handle = reloadHandle;
     const name = fileName || handle.name;

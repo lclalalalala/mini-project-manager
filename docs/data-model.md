@@ -183,6 +183,7 @@ JSON 不支持注释。需要解释时：
 - `updatedAt` 必须是 ISO 8601 字符串；
 - `project.id`、`project.title`、`project.timezone` 必须有效；
 - 任务 `id` 全局唯一，永不复用；
+- 任务 `id` 不能使用 `"0"`，该值是 Gantt 渲染器的根节点保留值；
 - `key` 若存在，应全局唯一；
 - `title` 去除首尾空白后不能为空；
 - `type`、`status`、`priority` 必须属于枚举值；

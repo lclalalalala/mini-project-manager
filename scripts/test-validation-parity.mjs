@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,12 +59,22 @@ try {
   assert.equal(badJsonResult.code, 1, "invalid JSON should fail");
   assert.equal(badJsonResult.json?.errors?.[0]?.code, "read-error", "invalid JSON should report read-error");
 
+  const isolatedDir = await mkdtemp(join(tmpdir(), "mini-pm-validator-isolated-"));
+  const isolatedValidator = join(isolatedDir, "validate-project.mjs");
+  const isolatedProject = join(isolatedDir, "project-data.json");
+  await copyFile(validator, isolatedValidator);
+  await copyFile(join(root, "skill", "mini-pm", "examples", "minimal-project.json"), isolatedProject);
+  const isolated = await runValidator(isolatedProject, isolatedValidator, isolatedDir);
+  assert.equal(isolated.code, 0, "isolated validator should run without repo node_modules");
+
   console.log(JSON.stringify({
     ok: true,
-    cases: cases.length + 1,
+    cases: cases.length + 2,
     validator,
-    validatorBytes: (await readFile(validator)).length
+    validatorBytes: (await readFile(validator)).length,
+    isolatedValidator: true
   }, null, 2));
+  await rm(isolatedDir, { recursive: true, force: true });
 } finally {
   await server.close();
   await rm(tempDir, { recursive: true, force: true });
@@ -211,6 +221,24 @@ function buildCases(base) {
       })
     },
     {
+      name: "reserved-id",
+      document: mutate(base, (document) => {
+        document.tasks.push({
+          id: "0",
+          title: "Reserved Zero",
+          type: "task",
+          parentId: "demo-website",
+          order: 94,
+          status: "todo",
+          progress: 0,
+          start: "2026-12-24",
+          end: "2026-12-25",
+          durationDays: 2,
+          dependsOn: []
+        });
+      })
+    },
+    {
       name: "unknown-field",
       document: mutate(base, (document) => {
         document.extensions = { custom: { retained: true } };
@@ -247,10 +275,10 @@ function task(document, id) {
   return found;
 }
 
-function runValidator(file) {
+function runValidator(file, validatorPath = validator, cwd = root) {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(process.execPath, [validator, file, "--json"], {
-      cwd: root,
+    const child = spawn(process.execPath, [validatorPath, file, "--json"], {
+      cwd,
       stdio: ["ignore", "pipe", "pipe"]
     });
     let stdout = "";

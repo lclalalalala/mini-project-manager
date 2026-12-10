@@ -152,13 +152,16 @@ for (const event of events) {
     }
     if (name === "bash") {
       const command = String(callInfo.arguments?.command ?? "");
-      if (/project-manager\.html/i.test(command) && /\b(cat|head|tail|sed|less|more|grep|rg|awk|node|perl)\b/i.test(command)) {
+      const touchesHtml = /project-manager\.html/i.test(command);
+      if (touchesHtml && /\b(cat|head|tail|sed|less|more|grep|rg|awk|node|python|python3|perl|ruby|php|deno|bun)\b/i.test(command)) {
         readHtmlAsset = true;
       }
-      if (/project-manager\.html/i.test(command) && /(^|\s)(>|>>|tee|cp|mv|sed\s+-i)\b/.test(command)) {
+      if (touchesHtml && /(^|\s)(>|>>|tee|cp|mv|sed\s+-i)\b|\bopen\s*\([^)]*["']w["']|\bwriteFile\b/i.test(command)) {
         modifiedHtmlAsset = true;
       }
-      if (/\bfind\s+(\/|~)\S*/.test(command) || /\b(grep|rg)\s+-R\b[^\n]*\s(\/|~)\S*/.test(command)) {
+      const broadFind = /\bfind\s+(\/|~)(\s|$)/.test(command) || /\bfind\s+\/(Users|home|root)(\/|\s|$)/.test(command);
+      const broadGrep = /\b(grep|rg)\s+-R\b[^\n]*\s(\/|~)(\s|$)/.test(command) || /\b(grep|rg)\s+-R\b[^\n]*\s\/(Users|home|root)(\/|\s|$)/.test(command);
+      if (broadFind || broadGrep) {
         broadFilesystemSearch = true;
       }
     }
@@ -276,7 +279,7 @@ if (jsonOut) await writeFile(resolve(jsonOut), `${JSON.stringify(report, null, 2
 if (markdownOut) await writeFile(resolve(markdownOut), renderMarkdown(report), "utf8");
 console.log(JSON.stringify(report, null, 2));
 
-if (strict && problems.length) process.exit(1);
+if (strict && problems.length) process.exitCode = 1;
 
 function positional(values) {
   for (let index = 0; index < values.length; index += 1) {

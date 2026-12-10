@@ -15,6 +15,9 @@ export function validateGraph(document: ProjectDocument): ValidationIssue[] {
   const keys = new Set<string>();
 
   for (const task of document.tasks) {
+    if (task.id === "0") {
+      issues.push({ code: "reserved-id", taskId: task.id, message: "任务 ID 不能使用保留值 0" });
+    }
     if (byId.has(task.id)) {
       issues.push({ code: "duplicate-id", taskId: task.id, message: `任务 ID 重复：${task.id}` });
     }

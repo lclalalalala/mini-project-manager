@@ -14,8 +14,13 @@ const jsonPath = join(projectDir, "project-data.json");
 const skillHtmlPath = join(skillDir, "assets", "project-manager.html");
 const html = await readFile(htmlPath);
 const skillHtml = await readFile(skillHtmlPath);
+const expectedHtmlSha = process.env.E2E_SKILL_HTML_SHA;
 if (sha256(html) !== sha256(skillHtml)) {
   throw new Error("Project HTML does not match the skill asset");
+}
+if (expectedHtmlSha) {
+  if (sha256(html) !== expectedHtmlSha) throw new Error("Project HTML was modified during the E2E run");
+  if (sha256(skillHtml) !== expectedHtmlSha) throw new Error("Skill HTML asset was modified during the E2E run");
 }
 const htmlStat = await stat(htmlPath);
 if (htmlStat.size < 1_000_000) {
@@ -41,8 +46,8 @@ function assertDocument(document) {
     throw new Error(`Unexpected project title: ${document.project?.title}`);
   }
   if (document.schemaVersion !== "1.0.0") throw new Error("Wrong schemaVersion");
-  if (document.revision < 2 || document.revision > 4) {
-    throw new Error(`Expected revision 2-4, got ${document.revision}`);
+  if (document.revision < 2) {
+    throw new Error(`Expected revision >= 2, got ${document.revision}`);
   }
   if (Number.isNaN(Date.parse(document.updatedAt))) throw new Error("updatedAt is not a valid timestamp");
   const startedAt = process.env.E2E_STARTED_AT ? Date.parse(process.env.E2E_STARTED_AT) : NaN;

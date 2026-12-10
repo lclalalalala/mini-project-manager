@@ -12,6 +12,7 @@ const browser = await chromium.launch({ headless: true });
 try {
   await testSwitchDuringSave();
   await testEditDuringSave();
+  await testAutosaveAfterSwitch();
   console.log(JSON.stringify({ ok: true }, null, 2));
 } finally {
   await browser.close();
@@ -70,7 +71,7 @@ async function testEditDuringSave() {
     await page.waitForFunction(() => !document.querySelector("#task-dialog")?.hasAttribute("open"));
 
     await page.waitForFunction(() => window.__writeLog.length >= 2, null, { timeout: 12_000 });
-    const last = JSON.parse(await page.evaluate(() => window.__writeLog.at(-1)));
+    const last = JSON.parse(await page.evaluate(() => window.__writeLog.at(-1).text));
     const design = last.tasks.find((task) => task.id === "demo-design");
     if (!design || design.progress !== 99) {
       throw new Error(`edit made during save was lost: ${JSON.stringify(design)}`);
@@ -81,6 +82,39 @@ async function testEditDuringSave() {
     const progressText = await page.locator("tr[data-row-id='demo-design'] output").textContent();
     if (!progressText?.includes("99")) {
       throw new Error(`UI did not keep the edit made during save: ${progressText}`);
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+async function testAutosaveAfterSwitch() {
+  const { context, page } = await openApp(demoText);
+  try {
+    await page.locator("#welcome-open").click();
+    await page.locator("#workspace").waitFor({ state: "visible" });
+    await waitForTaskRows(page, 7);
+
+    await page.keyboard.press("Control+s");
+    await page.waitForFunction(() => window.__saveStarted === true);
+    await page.locator("#new-button").click();
+    await page.waitForFunction(() => document.querySelector("#file-name")?.textContent?.includes("project-B.json"));
+
+    await page.locator("#add-task-button").click();
+    await page.locator("#task-title-input").fill("After Switch");
+    await page.locator("#task-form button[type='submit']").click();
+
+    await page.waitForFunction(
+      () => window.__writeLog.filter((entry) => entry.source === "B").length >= 2,
+      null,
+      { timeout: 12_000 }
+    );
+    const lastB = await page.evaluate(() => {
+      const entries = window.__writeLog.filter((entry) => entry.source === "B");
+      return JSON.parse(entries.at(-1).text);
+    });
+    if (lastB.tasks.length !== 1 || lastB.tasks[0].title !== "After Switch") {
+      throw new Error(`new project autosave was skipped: ${JSON.stringify(lastB.tasks)}`);
     }
   } finally {
     await context.close();
@@ -108,7 +142,7 @@ async function openApp(demo) {
           write: async (text) => {
             await new Promise((resolve) => setTimeout(resolve, 2000));
             currentA = text;
-            window.__writeLog.push(text);
+            window.__writeLog.push({ source: "A", text });
           },
           close: async () => {}
         };
@@ -123,7 +157,7 @@ async function openApp(demo) {
         write: async (text) => {
           await new Promise((resolve) => setTimeout(resolve, 50));
           currentB = text;
-          window.__writeLog.push(text);
+          window.__writeLog.push({ source: "B", text });
         },
         close: async () => {}
       })

@@ -121,7 +121,7 @@ Do not read or grep `init-project.mjs` or `validate-project.mjs`; run them.
 
 ### Task rules
 
-- `id` is stable and unique.
+- `id` is stable and unique; do not use `"0"` (reserved by the Gantt renderer).
 - `key` is optional but unique when present.
 - `parentId: null` means a root task.
 - `order` controls ordering only among siblings; use gaps such as `10, 20, 30`.
@@ -131,7 +131,8 @@ Do not read or grep `init-project.mjs` or `validate-project.mjs`; run them.
 - `start` and `end` are `YYYY-MM-DD`; `end` includes that day.
 - `durationDays` is natural days and must be at least `1`.
 - A `task` needs `start`, plus `end` or `durationDays`.
-- A `milestone` has `start === end` and `durationDays: 1`.
+- A `milestone` has `start === end` and `durationDays: 1`. `end` may be omitted
+  and is derived from `start`.
 - A `summary` gets dates and progress from its children. The JSON still needs
   the required `progress` field; set a placeholder such as `0` and let the
   browser recompute on open. Do not hand-calculate summary dates.

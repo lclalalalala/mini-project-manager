@@ -17,6 +17,9 @@ await build({
   configFile: false,
   root,
   logLevel: "warn",
+  ssr: {
+    noExternal: true
+  },
   build: {
     ssr: true,
     target: "node20",
@@ -33,14 +36,14 @@ await build({
       output: {
         entryFileNames: "validate-project.mjs"
       }
-    },
-    ssr: {
-      noExternal: true
     }
   }
 });
 
 const generated = await readFile(join(tempDir, "validate-project.mjs"), "utf8");
+if (/(?:from|require\()\s*["']zod["']/.test(generated)) {
+  throw new Error("Generated validator still imports zod; standalone publish would break.");
+}
 const banner = [
   "#!/usr/bin/env node",
   "// Generated from src/cli/validate-project.ts and src/model/validate-document.ts.",
