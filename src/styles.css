@@ -1089,10 +1089,11 @@ tr:focus-within .row-actions {
 }
 
 .legend-swatch.is-today {
-  width: 2px;
-  height: 12px;
-  border-radius: 0;
-  background: var(--danger);
+  width: 12px;
+  height: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--danger) 18%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--danger) 42%, var(--border));
 }
 
 .legend-swatch.is-status-todo {
@@ -1358,29 +1359,6 @@ tr:focus-within .row-actions {
   background: var(--warning);
   border-color: color-mix(in srgb, var(--warning) 70%, #000);
   transform: rotate(45deg);
-}
-
-.gantt-today-line {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 3;
-  width: 2px;
-  background: var(--danger);
-  pointer-events: none;
-}
-
-.gantt-today-flag {
-  position: absolute;
-  top: 0;
-  z-index: 5;
-  padding: 1px 5px;
-  border-radius: 0 0 4px 0;
-  background: var(--danger);
-  color: #fff;
-  font-size: 9px;
-  font-weight: 700;
-  transform: translateX(-2px);
 }
 
 .gantt-links {
@@ -1846,37 +1824,13 @@ output {
 }
 
 .gantt_task_cell.mpm-today-cell {
-  background: color-mix(in srgb, var(--danger) 7%, transparent) !important;
+  background: color-mix(in srgb, var(--danger) 12%, transparent) !important;
 }
 
 .gantt_scale_cell.mpm-today-scale {
-  background: color-mix(in srgb, var(--danger) 12%, var(--surface-2)) !important;
+  background: color-mix(in srgb, var(--danger) 18%, var(--surface-2)) !important;
   color: var(--danger) !important;
   font-weight: 800;
-}
-
-.mpm-today-line {
-  position: absolute;
-  top: 0;
-  bottom: auto;
-  z-index: 5;
-  width: 2px;
-  background: var(--danger);
-  opacity: 0.9;
-  pointer-events: none;
-  transform: translateX(-50%);
-}
-
-.mpm-today-line::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -2px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--danger);
-  box-shadow: 0 0 0 1px var(--surface);
 }
 
 .gantt_grid_scale,

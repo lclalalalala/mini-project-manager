@@ -75,29 +75,24 @@ try {
   });
   if (!barColors.summary || !barColors.doing) throw new Error("gantt bar color check failed");
   if (barColors.summary === barColors.doing) throw new Error("summary bar shares the doing-task color");
-  const todayLine = await page.locator(".mpm-today-line").evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    const rows = document.querySelectorAll(".gantt_data_area .gantt_task_row");
-    const lastRow = rows[rows.length - 1]?.getBoundingClientRect();
-    const todayCell = document.querySelector(".gantt_task_cell.mpm-today-cell")?.getBoundingClientRect();
+  const todayHighlight = await page.evaluate(() => {
+    const todayCells = [...document.querySelectorAll(".gantt_task_cell.mpm-today-cell")];
+    const todayScale = document.querySelector(".gantt_scale_cell.mpm-today-scale");
     return {
-      width: rect.width,
-      height: rect.height,
-      center: rect.left + rect.width / 2,
-      bottom: rect.bottom,
-      lastRowBottom: lastRow?.bottom ?? 0,
-      todayCellCenter: todayCell ? todayCell.left + todayCell.width / 2 : 0,
-      background: getComputedStyle(element).backgroundColor
+      lineCount: document.querySelectorAll(".mpm-today-line").length,
+      cellCount: todayCells.length,
+      cellBackground: todayCells[0] ? getComputedStyle(todayCells[0]).backgroundColor : "",
+      scaleBackground: todayScale ? getComputedStyle(todayScale).backgroundColor : ""
     };
   });
-  if (todayLine.width <= 0 || todayLine.height <= 0 || todayLine.background === "rgba(0, 0, 0, 0)") {
-    throw new Error("gantt today line is not visible");
+  if (todayHighlight.lineCount !== 0) {
+    throw new Error("gantt today line should be removed");
   }
-  if (Math.abs(todayLine.bottom - todayLine.lastRowBottom) > 2) {
-    throw new Error("gantt today line does not end at the last task row");
+  if (!todayHighlight.cellCount || todayHighlight.cellBackground === "rgba(0, 0, 0, 0)") {
+    throw new Error("gantt today column is not highlighted");
   }
-  if (!todayLine.todayCellCenter || Math.abs(todayLine.center - todayLine.todayCellCenter) > 1) {
-    throw new Error("gantt today line is not centered in today's column");
+  if (!todayHighlight.scaleBackground || todayHighlight.scaleBackground === "rgba(0, 0, 0, 0)") {
+    throw new Error("gantt today scale cell is not highlighted");
   }
   const ganttText = await page.locator(".gantt_container").textContent();
   if (!ganttText?.includes("设计组")) throw new Error("assignee missing from gantt grid");
