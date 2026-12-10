@@ -64,6 +64,17 @@ try {
     const count = await page.locator(`.gantt_task_line.mpm-status-${status}`).count();
     if (!count) throw new Error(`gantt status color class missing: ${status}`);
   }
+  const barColors = await page.evaluate(() => {
+    const summary = document.querySelector(".gantt_task_line.gantt_project");
+    const doing = [...document.querySelectorAll(".gantt_task_line.mpm-status-doing")]
+      .find((element) => !element.classList.contains("gantt_project"));
+    return {
+      summary: summary ? getComputedStyle(summary).backgroundColor : "",
+      doing: doing ? getComputedStyle(doing).backgroundColor : ""
+    };
+  });
+  if (!barColors.summary || !barColors.doing) throw new Error("gantt bar color check failed");
+  if (barColors.summary === barColors.doing) throw new Error("summary bar shares the doing-task color");
   const ganttText = await page.locator(".gantt_container").textContent();
   if (!ganttText?.includes("设计组")) throw new Error("assignee missing from gantt grid");
 
@@ -71,6 +82,13 @@ try {
   await page.locator("#theme-button").click();
   const themeAfter = await page.locator("html").getAttribute("data-theme");
   if (themeBefore === themeAfter) throw new Error("theme toggle did not change theme");
+
+  await page.locator("#more-button").click();
+  await page.locator("[data-menu-palette='forest']").click();
+  if (await page.locator("html").getAttribute("data-palette") !== "forest") throw new Error("palette switch failed");
+  await page.locator("#more-button").click();
+  await page.locator("[data-menu-palette='ocean']").click();
+  if (await page.locator("html").getAttribute("data-palette") !== "ocean") throw new Error("palette reset failed");
 
   await page.locator("[data-view='list']").click();
   const dateBeforeDrag = await page.locator("tr[data-row-id='demo-design'] .date-cell").textContent();
