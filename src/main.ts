@@ -1310,7 +1310,7 @@ async function showLicenses(): Promise<void> {
   await confirmAction({
     title: "开源许可",
     message: [
-      "Mini Project Manager 0.1.0",
+      "Mini Project Manager 1.0.0",
       "",
       "运行时依赖：",
       "• DHTMLX Gantt Community Edition 10.1.1 — MIT — Copyright (c) 2026 XB Software",

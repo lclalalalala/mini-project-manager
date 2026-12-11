@@ -591,7 +591,7 @@ To fix it, you need to remove the obsolete file and connect the extension via th
       ${e.hideCancel?``:`<button class="btn btn-ghost" type="button" data-confirm-cancel>${G(e.cancelLabel??`取消`)}</button>`}
       <button class="btn ${e.danger?`btn-danger`:`btn-primary`}" type="button" data-confirm-ok>${G(e.confirmLabel)}</button>
     </footer>
-  `,new Promise(e=>{let n=!1,r=r=>{n||(n=!0,t.close(),e(r))};t.onclick=e=>{let t=e.target;t.closest(`[data-confirm-ok]`)?r(!0):t.closest(`[data-confirm-cancel]`)&&r(!1)},t.oncancel=e=>{e.preventDefault(),r(!1)},t.onclose=()=>r(!1),t.showModal()})}async function Rx(e){return Ix({title:`放弃未保存修改？`,message:`“${e}”会丢弃当前项目中尚未保存的修改。`,confirmLabel:`放弃修改`,danger:!0})}async function zx(e,t){await Ix({title:e,message:Vx(t),confirmLabel:`知道了`,hideCancel:!0})}async function Bx(){await Ix({title:`开源许可`,message:`Mini Project Manager 0.1.0
+  `,new Promise(e=>{let n=!1,r=r=>{n||(n=!0,t.close(),e(r))};t.onclick=e=>{let t=e.target;t.closest(`[data-confirm-ok]`)?r(!0):t.closest(`[data-confirm-cancel]`)&&r(!1)},t.oncancel=e=>{e.preventDefault(),r(!1)},t.onclose=()=>r(!1),t.showModal()})}async function Rx(e){return Ix({title:`放弃未保存修改？`,message:`“${e}”会丢弃当前项目中尚未保存的修改。`,confirmLabel:`放弃修改`,danger:!0})}async function zx(e,t){await Ix({title:e,message:Vx(t),confirmLabel:`知道了`,hideCancel:!0})}async function Bx(){await Ix({title:`开源许可`,message:`Mini Project Manager 1.0.0
 
 运行时依赖：
 • DHTMLX Gantt Community Edition 10.1.1 — MIT — Copyright (c) 2026 XB Software
