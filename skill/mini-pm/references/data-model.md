@@ -75,6 +75,38 @@ Optional fields:
 Do not use `javascript:` or `data:` URLs. `note` is optional and limited to
 240 characters.
 
+Examples:
+
+```json
+{
+  "artifact": {
+    "url": "https://1drv.ms/example-design-spec",
+    "note": "Online design specification"
+  }
+}
+```
+
+```json
+{
+  "artifact": {
+    "url": "file:///Users/me/Documents/design-spec.pdf",
+    "note": "Local design file"
+  }
+}
+```
+
+```json
+{
+  "artifact": {
+    "url": "./artifacts/design-spec.pdf"
+  }
+}
+```
+
+To remove an artifact, delete the entire `artifact` property. Do not encode
+artifact links in `tags` or `notes`. The list view and completed Kanban cards
+show the artifact as a quick link.
+
 ## Task types
 
 ### `task`

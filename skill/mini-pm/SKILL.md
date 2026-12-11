@@ -182,6 +182,33 @@ Minimal example:
 Find the task by `id` and change only the requested fields. Do not change its
 `id`. When a non-summary task reaches `100`, set `status: "done"` as well.
 
+### Add or update an artifact
+
+`artifact` is a first-class optional task field. Do not put the URL in `tags`
+or `notes`.
+
+```json
+{
+  "artifact": {
+    "url": "https://1drv.ms/example-design-spec",
+    "note": "Final design specification"
+  }
+}
+```
+
+Supported URL examples:
+
+```text
+https://docs.example.com/spec
+file:///Users/me/Documents/spec.pdf
+./artifacts/spec.pdf
+C:\Users\me\Documents\spec.pdf
+```
+
+`note` is optional and limited to 240 characters. To remove an artifact,
+delete the whole `artifact` property. The task list and completed Kanban cards
+render the artifact as a quick link.
+
 ### Delete a task
 
 Collect the task, all descendants, and all dependency references to those IDs.

@@ -26,6 +26,23 @@ initializer.
 Open `my-project/project-manager.html`, load `project-data.json`, and save changes
 from Chromium when write permission is available.
 
+## Task artifacts
+
+Each task can include an optional artifact link and short note:
+
+```json
+{
+  "artifact": {
+    "url": "https://1drv.ms/example-spec",
+    "note": "Final specification"
+  }
+}
+```
+
+Artifacts can point to online documents, `file://` local files, relative
+paths, or Windows local paths. The task list and completed Kanban cards show
+the artifact as a quick link.
+
 ## Development
 
 The source skill lives in `skill/mini-pm`. Build the app first, then run the
