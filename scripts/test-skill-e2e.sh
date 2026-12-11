@@ -104,6 +104,7 @@ Task:
 6. Add task-design under task-root, order 30:
    title "Design", type task, status doing, progress 60,
    start 2026-01-12, end 2026-01-16, durationDays 5, assignee "Design Team",
+   artifact {url:"https://example.com/design-spec", note:"Design specification"},
    dependsOn [{taskId:"task-requirements",type:"FS",lagDays:0,lagUnit:"calendar"}].
 
 7. Add summary task-build: title "Build", type summary,

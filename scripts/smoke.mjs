@@ -44,6 +44,27 @@ try {
   if (assigneeValue !== "设计组") throw new Error(`assignee not loaded in task form: ${assigneeValue}`);
   await page.locator("#task-dialog [data-close-dialog]").click();
 
+  await page.locator("tr[data-row-id='demo-req'] .task-title-button").click();
+  await page.locator("#task-artifact-url-input").fill("javascript:alert(1)");
+  await page.locator("#task-form button[type='submit']").click();
+  await page.locator("#task-form-errors").waitFor({ state: "visible" });
+  if (!(await page.locator("#task-form-errors").textContent())?.includes("产物链接格式")) {
+    throw new Error("unsafe artifact URL was not rejected by the task form");
+  }
+  await page.locator("#task-artifact-url-input").fill("https://1drv.ms/example-requirements");
+  await page.locator("#task-artifact-note-input").fill("需求规格说明");
+  await page.locator("#task-form button[type='submit']").click();
+  await page.waitForFunction(() =>
+    document.querySelector("tr[data-row-id='demo-req'] .artifact-link")?.textContent?.includes("需求规格说明"));
+  const artifactHref = await page.locator("tr[data-row-id='demo-req'] .artifact-link").getAttribute("href");
+  if (artifactHref !== "https://1drv.ms/example-requirements") {
+    throw new Error(`artifact link href mismatch: ${artifactHref}`);
+  }
+  const listHeaders = await page.locator(".task-table thead").textContent();
+  if (!listHeaders?.includes("产物") || listHeaders.includes("标签")) {
+    throw new Error("task list artifact column was not applied");
+  }
+
   await page.locator("#add-task-button").click();
   await page.locator("#task-title-input").fill("Smoke 新任务");
   await page.locator("#task-form button[type='submit']").click();
@@ -53,6 +74,13 @@ try {
   await page.locator(".board-column").first().waitFor({ state: "visible" });
   const columns = await page.locator(".board-column").count();
   if (columns !== 4) throw new Error(`expected 4 board columns, got ${columns}`);
+  const doneArtifact = page.locator(
+    ".board-cards[data-status='done'] .task-card[data-id='demo-req'] .artifact-link"
+  );
+  await doneArtifact.waitFor();
+  if (!(await doneArtifact.textContent())?.includes("需求规格说明")) {
+    throw new Error("completed board card is missing its artifact quick link");
+  }
   await page.locator(".task-card").first().locator("select[data-action='status']").selectOption("done");
   await page.waitForTimeout(200);
 
@@ -257,6 +285,10 @@ try {
   if (!csv.startsWith("\uFEFF")) throw new Error("CSV missing UTF-8 BOM");
   if (!csv.includes("dependsOn")) throw new Error("CSV missing dependency column");
   if (!csv.includes("assignee")) throw new Error("CSV missing assignee column");
+  if (!csv.includes("artifactUrl") || !csv.includes("artifactNote")) {
+    throw new Error("CSV missing artifact columns");
+  }
+  if (!csv.includes("需求规格说明")) throw new Error("CSV missing artifact note");
   if (!csv.includes("设计组")) throw new Error("CSV missing assignee value");
 
   await page.locator("#more-button").click();
@@ -271,6 +303,10 @@ try {
   if (workbook.SheetNames[0] !== "Gantt") throw new Error("Gantt sheet is not first");
   for (const sheetName of ["Gantt", "Project", "Tasks", "Dependencies", "Field Guide"]) {
     if (!workbook.SheetNames.includes(sheetName)) throw new Error(`XLSX sheet missing: ${sheetName}`);
+  }
+  const taskSheetHeader = Object.values(workbook.Sheets.Tasks ?? {}).map((cell) => cell?.v).join(" ");
+  if (!taskSheetHeader.includes("artifactUrl") || !taskSheetHeader.includes("artifactNote")) {
+    throw new Error("XLSX Tasks sheet missing artifact columns");
   }
   const ganttSheet = workbook.Sheets.Gantt;
   const merges = ganttSheet?.["!merges"] ?? [];

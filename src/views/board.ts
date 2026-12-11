@@ -11,6 +11,7 @@ import {
   priorityLabel,
   showToast
 } from "../ui";
+import { artifactLink } from "./artifact-link";
 
 export interface BoardViewOptions {
   store: ProjectStore;
@@ -162,6 +163,9 @@ function card(task: ProjectTask): string {
   const working = task.start && task.end && task.type !== "milestone"
     ? ` · 工作日 ${workingDaysInclusive(task.start, task.end)} 天`
     : "";
+  const footerMeta = task.status === "done"
+    ? artifactLink(task, true)
+    : (task.tags ?? []).slice(0, 2).map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("");
 
   return `
     <article class="task-card" data-id="${escapeHtml(task.id)}" aria-label="${escapeHtml(task.title)}">
@@ -183,7 +187,7 @@ function card(task: ProjectTask): string {
           ${STATUSES.map((status) => `<option value="${status}"${task.status === status ? " selected" : ""}>${STATUS_LABELS[status]}</option>`).join("")}
         </select>
         <span style="display:flex;align-items:center;gap:4px">
-          ${(task.tags ?? []).slice(0, 2).map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}
+          ${footerMeta}
           <span class="task-key">${task.progress}%</span>
           <button class="icon-button is-danger" type="button" data-action="delete" data-id="${escapeHtml(task.id)}" title="删除任务" aria-label="删除 ${escapeHtml(task.title)}">${icon("trash", "icon-sm")}</button>
         </span>

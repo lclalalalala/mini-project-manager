@@ -24,6 +24,11 @@ interface Dependency {
   lagUnit?: "calendar" | "working";
 }
 
+interface TaskArtifact {
+  url: string;
+  note?: string;
+}
+
 interface ProjectTask {
   id: string;
   key?: string;
@@ -41,6 +46,7 @@ interface ProjectTask {
   assignee?: string;
   notes?: string;
   tags?: string[];
+  artifact?: TaskArtifact;
 }
 
 interface ProjectDocument {
@@ -77,6 +83,9 @@ interface ProjectDocument {
 | `dependsOn[].lagDays` | 依赖延迟量 |
 | `dependsOn[].lagUnit` | `calendar`（自然日，默认）或 `working`（工作日） |
 | `assignee` | 负责人姓名或团队名，自由文本；可选 |
+| `artifact` | 产物链接与简短说明；可选 |
+| `artifact.url` | `https://…`、OneDrive 等在线文档、`file://` 本地文件、相对路径或 Windows 本地路径 |
+| `artifact.note` | 产物说明，最多 240 字符；可选 |
 | `extensions` | 未知或实验性字段的隔离区 |
 
 `workingDays` 是 UI 派生值，默认排除周六/周日，不写入 canonical JSON。
@@ -105,7 +114,11 @@ interface ProjectDocument {
       "progress": 100,
       "start": "2026-12-01",
       "end": "2026-12-02",
-      "dependsOn": []
+      "dependsOn": [],
+      "artifact": {
+        "url": "https://1drv.ms/example-requirements",
+        "note": "需求规格说明"
+      }
     },
     {
       "id": "t-plan",
@@ -218,6 +231,8 @@ JSON 不支持注释。需要解释时：
 ### 4.4 依赖关系
 
 - `dependsOn[].taskId` 必须指向已存在的任务；
+- `artifact.url` 不得使用 `javascript:`、`data:` 等危险 scheme；允许 `http(s)`、`file://`、`mailto:`、相对路径和 Windows 本地路径；
+- `artifact.note` 最多 240 字符，且填写说明时应同时提供链接；
 - 不能依赖自身；
 - 同一对任务允许多种依赖类型（例如同时存在 FS 和 SS）；
 - 完全相同的 `taskId + type` 不允许重复；

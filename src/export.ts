@@ -19,6 +19,8 @@ const CSV_HEADERS = [
   "priority",
   "assignee",
   "tags",
+  "artifactUrl",
+  "artifactNote",
   "notes",
   "dependsOn",
   "schemaVersion",
@@ -54,6 +56,8 @@ export function buildCsv(document: ProjectDocument): string {
       task.priority ?? "",
       task.assignee ?? "",
       (task.tags ?? []).join("|"),
+      task.artifact?.url ?? "",
+      task.artifact?.note ?? "",
       task.notes ?? "",
       encodeDependencies(task),
       document.schemaVersion,
@@ -83,6 +87,8 @@ export function buildWorkbook(document: ProjectDocument): WorkBook {
     priority: task.priority ?? "",
     assignee: safeCell(task.assignee ?? ""),
     tags: safeCell((task.tags ?? []).join("|")),
+    artifactUrl: safeCell(task.artifact?.url ?? ""),
+    artifactNote: safeCell(task.artifact?.note ?? ""),
     notes: safeCell(task.notes ?? "")
   }));
 
@@ -102,6 +108,8 @@ export function buildWorkbook(document: ProjectDocument): WorkBook {
       "priority",
       "assignee",
       "tags",
+      "artifactUrl",
+      "artifactNote",
       "notes"
     ]
   });
@@ -138,6 +146,7 @@ export function buildWorkbook(document: ProjectDocument): WorkBook {
     ["durationDays", "自然日"],
     ["Gantt", "每日一列；合并单元格和填充颜色表示任务条；今天列浅红、周末浅灰"],
     ["assignee", "负责人姓名，自由文本"],
+    ["artifact", "产物链接与简短说明；支持在线文档、file:// 和相对路径"],
     ["dependsOn", "JSON 中是数组；CSV 中为 taskId:type[:lagDays[:lagUnit]]"],
     ["lagUnit", "calendar（自然日）/ working（工作日）"],
     ["revision", "每次保存递增"]

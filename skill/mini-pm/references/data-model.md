@@ -46,7 +46,11 @@ saves also update `updatedAt`.
   "priority": "P1",
   "assignee": "Design Team",
   "notes": "Design and component rules.",
-  "tags": ["design"]
+  "tags": ["design"],
+  "artifact": {
+    "url": "https://1drv.ms/example-design-spec",
+    "note": "Final design spec"
+  }
 }
 ```
 
@@ -56,7 +60,20 @@ Required fields:
 
 Optional fields:
 
-- `key`, `start`, `end`, `durationDays`, `priority`, `assignee`, `notes`, `tags`
+- `key`, `start`, `end`, `durationDays`, `priority`, `assignee`, `notes`, `tags`, `artifact`
+
+`artifact` has an optional shape:
+
+```json
+{
+  "url": "https://example.com/spec",
+  "note": "Short description"
+}
+```
+
+`url` accepts `http(s)`, `file://`, relative paths, and Windows local paths.
+Do not use `javascript:` or `data:` URLs. `note` is optional and limited to
+240 characters.
 
 ## Task types
 

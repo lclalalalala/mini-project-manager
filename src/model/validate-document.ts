@@ -4,6 +4,7 @@ import { daysInclusive, parseISODate } from "./date";
 import { validateGraph } from "./graph";
 import { normalizeDocument } from "./normalize";
 import { issuesFromZod } from "./validation";
+import { isSafeArtifactUrl } from "./artifact";
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD");
 const timestampString = z.string()
@@ -23,6 +24,11 @@ const dependencySchema = z.object({
   lagUnit: z.enum(["calendar", "working"]).optional()
 }).passthrough();
 
+const artifactSchema = z.object({
+  url: z.string().trim().min(1).max(2_000),
+  note: z.string().trim().max(240).optional()
+}).passthrough();
+
 const taskSchema = z.object({
   id: z.string().min(1),
   key: z.string().optional(),
@@ -39,7 +45,8 @@ const taskSchema = z.object({
   priority: z.enum(["P0", "P1", "P2", "P3"]).optional(),
   assignee: z.string().max(80).optional(),
   notes: z.string().optional(),
-  tags: z.array(z.string()).optional()
+  tags: z.array(z.string()).optional(),
+  artifact: artifactSchema.optional()
 }).passthrough();
 
 const projectSchema = z.object({
@@ -84,11 +91,25 @@ export function validateProjectDocument(raw: unknown): ProjectValidationResult {
 
   const rawDocument = parsed.data as ProjectDocument;
   collectRawMilestoneIssues(rawDocument, errors);
+  collectArtifactIssues(rawDocument, errors);
   const document = normalizeDocument(rawDocument);
   errors.push(...validateGraph(document));
   if (errors.length) return { ok: false, errors, warnings };
 
   return { ok: true, document, errors, warnings };
+}
+
+function collectArtifactIssues(document: ProjectDocument, errors: ValidationIssue[]): void {
+  for (const task of document.tasks) {
+    if (!task.artifact) continue;
+    if (!isSafeArtifactUrl(task.artifact.url)) {
+      errors.push({
+        code: "artifact-url",
+        taskId: task.id,
+        message: `任务 ${task.title} 的产物链接使用了不支持的地址格式`
+      });
+    }
+  }
 }
 
 function collectRawMilestoneIssues(document: ProjectDocument, errors: ValidationIssue[]): void {

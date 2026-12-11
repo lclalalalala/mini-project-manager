@@ -4419,12 +4419,21 @@ function ec(e) {
 // src/model/normalize.ts
 function tc(e) {
 	let t = structuredClone(e);
-	for (let e of t.tasks) if (e.title = e.title.trim(), e.assignee = e.assignee?.trim() || void 0, e.tags = e.tags?.map((e) => e.trim()).filter(Boolean), e.type !== "summary") {
-		if (e.type === "milestone" && e.start) e.end = e.start, e.durationDays = 1;
-		else if (e.start && e.end) {
-			let t = Hs(e.start, e.end);
-			t > 0 && (e.durationDays = t);
-		} else e.start && e.durationDays && (e.end = Vs(e.start, e.durationDays));
+	for (let e of t.tasks) {
+		if (e.title = e.title.trim(), e.assignee = e.assignee?.trim() || void 0, e.tags = e.tags?.map((e) => e.trim()).filter(Boolean), e.artifact) {
+			let t = e.artifact.url.trim(), n = e.artifact.note?.trim();
+			e.artifact = t ? {
+				url: t,
+				...n ? { note: n } : {}
+			} : void 0;
+		}
+		if (e.type !== "summary") {
+			if (e.type === "milestone" && e.start) e.end = e.start, e.durationDays = 1;
+			else if (e.start && e.end) {
+				let t = Hs(e.start, e.end);
+				t > 0 && (e.durationDays = t);
+			} else e.start && e.durationDays && (e.end = Vs(e.start, e.durationDays));
+		}
 	}
 	return ec(t), t;
 }
@@ -4435,8 +4444,23 @@ function nc(e) {
 		message: `${e.path.length ? e.path.join(".") + "：" : ""}${e.message}`
 	}));
 }
+// src/model/artifact.ts
+var rc = /* @__PURE__ */ new Set([
+	"http:",
+	"https:",
+	"file:",
+	"mailto:"
+]), ic = /^[a-z]:[\\/]/i;
+function ac(e) {
+	if (typeof e != "string") return !1;
+	let t = e.trim();
+	if (!t || t.length > 2e3 || /[\u0000-\u001f\u007f]/.test(t)) return !1;
+	if (ic.test(t)) return !0;
+	let n = t.match(/^([a-z][a-z0-9+.-]*):/i)?.[1]?.toLowerCase();
+	return !n || rc.has(`${n}:`);
+}
 // src/model/validate-document.ts
-var rc = Y().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), ic = Y().trim().min(1, "updatedAt 不能为空").refine((e) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(e) && !Number.isNaN(Date.parse(e)), "updatedAt 必须是带时区的 ISO 8601 时间"), ac = as({
+var oc = Y().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), sc = Y().trim().min(1, "updatedAt 不能为空").refine((e) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(e) && !Number.isNaN(Date.parse(e)), "updatedAt 必须是带时区的 ISO 8601 时间"), cc = as({
 	taskId: Y().min(1),
 	type: Z([
 		"FS",
@@ -4446,7 +4470,10 @@ var rc = Y().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), ic = Y(
 	]),
 	lagDays: Yo().finite().optional(),
 	lagUnit: Z(["calendar", "working"]).optional()
-}).passthrough(), oc = as({
+}).passthrough(), lc = as({
+	url: Y().trim().min(1).max(2e3),
+	note: Y().trim().max(240).optional()
+}).passthrough(), uc = as({
 	id: Y().min(1),
 	key: Y().optional(),
 	title: Y(),
@@ -4464,10 +4491,10 @@ var rc = Y().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), ic = Y(
 		"done"
 	]),
 	progress: Yo().int().min(0).max(100),
-	start: rc.optional(),
-	end: rc.optional(),
+	start: oc.optional(),
+	end: oc.optional(),
 	durationDays: Yo().int().min(1).optional(),
-	dependsOn: rs(ac),
+	dependsOn: rs(cc),
 	priority: Z([
 		"P0",
 		"P1",
@@ -4476,30 +4503,31 @@ var rc = Y().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须是 YYYY-MM-DD"), ic = Y(
 	]).optional(),
 	assignee: Y().max(80).optional(),
 	notes: Y().optional(),
-	tags: rs(Y()).optional()
-}).passthrough(), sc = as({
+	tags: rs(Y()).optional(),
+	artifact: lc.optional()
+}).passthrough(), dc = as({
 	id: Y().min(1),
 	title: Y().min(1),
 	timezone: Y().min(1)
-}).passthrough(), cc = as({
+}).passthrough(), fc = as({
 	schemaVersion: ms("1.0.0"),
 	revision: Yo().int().min(0),
-	updatedAt: ic,
-	project: sc,
-	tasks: rs(oc),
+	updatedAt: sc,
+	project: dc,
+	tasks: rs(uc),
 	extensions: ds(Y(), $o()).optional()
 }).passthrough();
-function lc(e) {
+function pc(e) {
 	let t = [], n = [];
-	dc(e, n);
-	let r = cc.safeParse(e);
+	gc(e, n);
+	let r = fc.safeParse(e);
 	if (!r.success) return t.push(...nc(r.error)), {
 		ok: !1,
 		errors: t,
 		warnings: n
 	};
 	let i = r.data;
-	uc(i, t);
+	hc(i, t), mc(i, t);
 	let a = tc(i);
 	return t.push(...Ys(a)), t.length ? {
 		ok: !1,
@@ -4512,7 +4540,14 @@ function lc(e) {
 		warnings: n
 	};
 }
-function uc(e, t) {
+function mc(e, t) {
+	for (let n of e.tasks) n.artifact && (ac(n.artifact.url) || t.push({
+		code: "artifact-url",
+		taskId: n.id,
+		message: `任务 ${n.title} 的产物链接使用了不支持的地址格式`
+	}));
+}
+function hc(e, t) {
 	for (let n of e.tasks) n.type === "milestone" && n.end && (Q(n.end) || t.push({
 		code: "invalid-end",
 		taskId: n.id,
@@ -4523,33 +4558,33 @@ function uc(e, t) {
 		message: `里程碑 ${n.title} 的结束日期必须等于开始日期`
 	}));
 }
-function dc(e, t) {
-	pc(e) && Array.isArray(e.tasks) && e.tasks.forEach((e, n) => {
-		if (!pc(e)) return;
+function gc(e, t) {
+	vc(e) && Array.isArray(e.tasks) && e.tasks.forEach((e, n) => {
+		if (!vc(e)) return;
 		let r = `tasks[${n}]`, i = typeof e.id == "string" && e.id ? e.id : r;
-		if (e.type === "summary" && (e.start !== void 0 || e.end !== void 0 || e.durationDays !== void 0) && fc(t, "summary-derived", `${r} has date fields; the browser recalculates summaries.`, i), e.type !== "summary" && typeof e.start == "string" && typeof e.end == "string" && Q(e.start) && Q(e.end) && typeof e.durationDays == "number") {
+		if (e.type === "summary" && (e.start !== void 0 || e.end !== void 0 || e.durationDays !== void 0) && _c(t, "summary-derived", `${r} has date fields; the browser recalculates summaries.`, i), e.type !== "summary" && typeof e.start == "string" && typeof e.end == "string" && Q(e.start) && Q(e.end) && typeof e.durationDays == "number") {
 			let n = Hs(e.start, e.end);
-			e.durationDays !== n && fc(t, "duration-mismatch", `${r}.durationDays is ${e.durationDays}, but the date range is ${n} days.`, i);
+			e.durationDays !== n && _c(t, "duration-mismatch", `${r}.durationDays is ${e.durationDays}, but the date range is ${n} days.`, i);
 		}
-		e.type === "milestone" && typeof e.durationDays == "number" && e.durationDays !== 1 && fc(t, "milestone-duration", `${r}.durationDays should be 1.`, i);
+		e.type === "milestone" && typeof e.durationDays == "number" && e.durationDays !== 1 && _c(t, "milestone-duration", `${r}.durationDays should be 1.`, i);
 	});
 }
-function fc(e, t, n, r) {
+function _c(e, t, n, r) {
 	e.push({
 		code: t,
 		message: n,
 		...r ? { taskId: r } : {}
 	});
 }
-function pc(e) {
+function vc(e) {
 	return !!e && typeof e == "object" && !Array.isArray(e);
 }
 // src/cli/validate-project.ts
-var mc = process.argv.slice(2), hc = mc.includes("--json"), gc = mc.includes("--quiet"), _c = mc.find((e) => !e.startsWith("-"));
-_c || (console.error("Usage: node scripts/validate-project.mjs <project-data.json> [--json] [--quiet]"), process.exit(1));
-var vc = t(_c), $ = [], yc = [];
+var yc = process.argv.slice(2), bc = yc.includes("--json"), xc = yc.includes("--quiet"), Sc = yc.find((e) => !e.startsWith("-"));
+Sc || (console.error("Usage: node scripts/validate-project.mjs <project-data.json> [--json] [--quiet]"), process.exit(1));
+var Cc = t(Sc), $ = [], wc = [];
 try {
-	let t = await e(vc, "utf8"), n;
+	let t = await e(Cc, "utf8"), n;
 	try {
 		n = JSON.parse(t);
 	} catch (e) {
@@ -4560,8 +4595,8 @@ try {
 		});
 	}
 	if (!$.length) {
-		let e = lc(n);
-		$ = e.errors, yc = e.warnings;
+		let e = pc(n);
+		$ = e.errors, wc = e.warnings;
 	}
 } catch (e) {
 	let t = e instanceof SyntaxError ? `Invalid JSON: ${e.message}` : String(e);
@@ -4570,20 +4605,20 @@ try {
 		message: t
 	});
 }
-bc();
-function bc() {
+Tc();
+function Tc() {
 	let e = {
 		ok: $.length === 0,
-		file: vc,
+		file: Cc,
 		errors: $,
-		warnings: yc
+		warnings: wc
 	};
-	if (hc) console.log(JSON.stringify(e, null, 2));
-	else if (!gc || !e.ok) {
+	if (bc) console.log(JSON.stringify(e, null, 2));
+	else if (!xc || !e.ok) {
 		e.ok && console.log(`OK: ${e.file}`);
-		for (let e of yc) console.log(`WARN [${e.code}] ${e.message}`);
+		for (let e of wc) console.log(`WARN [${e.code}] ${e.message}`);
 		for (let e of $) console.error(`ERROR [${e.code}] ${e.message}`);
-		$.length ? console.error(`Validation failed: ${$.length} error(s), ${yc.length} warning(s).`) : console.log(`Validation passed with ${yc.length} warning(s).`);
+		$.length ? console.error(`Validation failed: ${$.length} error(s), ${wc.length} warning(s).`) : console.log(`Validation passed with ${wc.length} warning(s).`);
 	}
 	process.exitCode = +!e.ok;
 }

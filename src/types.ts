@@ -12,6 +12,11 @@ export interface Dependency {
   lagUnit?: LagUnit;
 }
 
+export interface TaskArtifact {
+  url: string;
+  note?: string;
+}
+
 export interface ProjectTask {
   id: string;
   key?: string;
@@ -29,6 +34,7 @@ export interface ProjectTask {
   assignee?: string;
   notes?: string;
   tags?: string[];
+  artifact?: TaskArtifact;
 }
 
 export interface ProjectDocument {

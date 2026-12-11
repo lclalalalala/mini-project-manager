@@ -3,7 +3,7 @@ name: mini-pm
 description: >
   Edit and validate a Mini Project Manager project-data.json: add, update,
   delete, or reorder tasks; manage summaries, milestones, dependencies, dates,
-  progress, assignees, tags, and notes; run the bundled validator. Also creates
+  progress, assignees, tags, notes, and artifact links; run the bundled validator. Also creates
   the offline project-manager.html workspace for human viewing. Use when the
   user asks to plan, track, update, review, or validate a project in an offline
   folder.
@@ -140,6 +140,9 @@ Do not read or grep `init-project.mjs` or `validate-project.mjs`; run them.
 - `dependsOn` references earlier task IDs and uses `FS`, `SS`, `FF`, or `SF`.
 - `lagUnit` is `calendar` or `working`.
 - `assignee` is at most 80 characters.
+- `artifact` is optional: `{ "url": "...", "note": "..." }`. The URL can be
+  an online document, `file://` local file, relative path, or Windows local
+  path. The note is optional and limited to 240 characters.
 - `priority` is optional and is one of `P0`, `P1`, `P2`, or `P3`.
 
 If deleting a task manually, also delete all descendants and every dependency
@@ -153,7 +156,7 @@ manual JSON edits do not.
 1. Choose a new stable ID.
 2. Choose the correct `parentId`.
 3. Choose an `order` after the existing siblings.
-4. Add dates, status, progress, assignee, tags, and `dependsOn` as needed.
+4. Add dates, status, progress, assignee, tags, artifact, and `dependsOn` as needed.
 5. Validate.
 
 Minimal example:

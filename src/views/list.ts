@@ -14,6 +14,7 @@ import {
   priorityLabel,
   showToast
 } from "../ui";
+import { artifactLink } from "./artifact-link";
 
 export interface ListViewOptions {
   store: ProjectStore;
@@ -111,10 +112,7 @@ export function renderListView(root: HTMLElement, options: ListViewOptions): voi
           <span class="badge" title="前置依赖 ${task.dependsOn.length} 个；后续任务 ${successors.get(task.id) ?? 0} 个">${icon("link", "icon-sm")}${task.dependsOn.length} / ${successors.get(task.id) ?? 0}</span>
         </td>
         <td>
-          <div class="tag-list">
-            ${(task.tags ?? []).slice(0, 3).map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}
-            ${(task.tags ?? []).length > 3 ? `<span class="tag">+${(task.tags ?? []).length - 3}</span>` : ""}
-          </div>
+          <div class="artifact-cell">${artifactLink(task)}</div>
         </td>
         <td>
           <div class="row-actions">
@@ -140,7 +138,7 @@ export function renderListView(root: HTMLElement, options: ListViewOptions): voi
               <th scope="col">进度</th>
               <th scope="col">日期 / 工期</th>
               <th scope="col" title="前置 / 后续">依赖</th>
-              <th scope="col">标签</th>
+              <th scope="col">产物</th>
               <th scope="col"><span class="sr-only">操作</span></th>
             </tr>
           </thead>

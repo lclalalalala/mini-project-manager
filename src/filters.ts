@@ -48,7 +48,9 @@ export function matchesTask(task: ProjectTask, filters: Filters): boolean {
     task.key ?? "",
     task.assignee ?? "",
     task.notes ?? "",
-    ...(task.tags ?? [])
+    ...(task.tags ?? []),
+    task.artifact?.url ?? "",
+    task.artifact?.note ?? ""
   ]
     .join("\n")
     .toLocaleLowerCase("zh-CN");

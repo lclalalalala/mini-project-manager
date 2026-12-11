@@ -36,7 +36,8 @@ export function cloneTask(task: ProjectTask): ProjectTask {
   return {
     ...task,
     dependsOn: task.dependsOn.map(cloneDependency),
-    tags: task.tags ? [...task.tags] : undefined
+    tags: task.tags ? [...task.tags] : undefined,
+    artifact: task.artifact ? { ...task.artifact } : undefined
   };
 }
 

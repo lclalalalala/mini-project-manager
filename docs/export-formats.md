@@ -6,7 +6,7 @@
 
 - 从当前 `ProjectStore` 快照导出，不修改 canonical JSON；
 - 支持 `tasks.csv` 和真正的 Excel `.xlsx`；
-- 包含任务、层级、依赖、进度、日期、优先级、标签和备注；
+- 包含任务、层级、依赖、进度、日期、优先级、标签、产物和备注；
 - 中文、逗号、引号、换行、公式样文本不破坏文件；
 - 导出前执行 schema 和图校验；
 - 导出文件带上 `revision` / `updatedAt`，便于识别快照版本。
@@ -38,6 +38,8 @@ durationDays
 priority
 assignee
 tags
+artifactUrl
+artifactNote
 notes
 dependsOn
 schemaVersion
@@ -47,7 +49,7 @@ updatedAt
 
 其中：
 
-- `tags` 用 `|` 连接；
+- `tags` 用 `|` 连接；产物拆成 `artifactUrl` 和 `artifactNote` 两列；
 - `dependsOn` 用 `taskId:type[:lagDays[:lagUnit]]` 连接，例如 `t-req:FS;t-api:SS:2:working`；
 - `notes` 保留换行；
 - 日期与版本号按字符串输出。
@@ -97,7 +99,7 @@ CSV 被 Excel 打开时，以 `=`, `+`, `-`, `@`, Tab, CR 开头的单元格可�
 
 ```text
 id, key, title, type, parentId, order, status, progress,
-start, end, durationDays, priority, assignee, tags, notes
+start, end, durationDays, priority, assignee, tags, artifactUrl, artifactNote, notes
 ```
 
 `Dependencies` 列：

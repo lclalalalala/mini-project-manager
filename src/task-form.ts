@@ -23,6 +23,7 @@ import { flattenTree, getDescendantIds } from "./model/graph";
 import { cloneTask } from "./model/schema";
 import { formatDateLong, daysInclusive, endFromDuration, todayISO, workingDaysInclusive } from "./model/date";
 import { ProjectValidationError } from "./model/validation";
+import { isSafeArtifactUrl } from "./model/artifact";
 import type { ProjectStore } from "./store";
 import { escapeHtml, icon, showToast, uid } from "./ui";
 
@@ -148,6 +149,18 @@ export function openTaskDialog(options: TaskDialogOptions): void {
         <label for="task-notes-input">备注</label>
         <textarea id="task-notes-input" name="notes" rows="3" maxlength="3000" placeholder="补充说明、验收标准或链接…">${escapeHtml(task?.notes ?? "")}</textarea>
       </div>
+      <fieldset class="form-section">
+        <legend>产物</legend>
+        <div class="field">
+          <label for="task-artifact-url-input">产物链接 <span class="hint">可选</span></label>
+          <p class="field-hint" id="task-artifact-hint">支持 OneDrive、在线文档、file:// 本地文件或相对路径。</p>
+          <input id="task-artifact-url-input" name="artifactUrl" type="text" inputmode="url" maxlength="2000" autocomplete="off" aria-describedby="task-artifact-hint" value="${escapeHtml(task?.artifact?.url ?? "")}" placeholder="https://… 或 ./artifacts/design.pdf">
+        </div>
+        <div class="field">
+          <label for="task-artifact-note-input">简短说明</label>
+          <input id="task-artifact-note-input" name="artifactNote" type="text" maxlength="240" autocomplete="off" value="${escapeHtml(task?.artifact?.note ?? "")}" placeholder="例如：最终视觉稿与组件清单">
+        </div>
+      </fieldset>
       <fieldset class="form-section">
         <legend>依赖关系</legend>
         <div class="dependency-editor" id="dependency-editor">
@@ -286,7 +299,23 @@ export function openTaskDialog(options: TaskDialogOptions): void {
       .map((tag) => tag.trim())
       .filter(Boolean);
     const notes = (form.elements.namedItem("notes") as HTMLTextAreaElement).value.trim();
+    const artifactUrl = (form.elements.namedItem("artifactUrl") as HTMLInputElement).value.trim();
+    const artifactNote = (form.elements.namedItem("artifactNote") as HTMLInputElement).value.trim();
     const dependsOn = readDependencies(dependencyEditor);
+
+    if (artifactNote && !artifactUrl) {
+      errorBox.textContent = "填写产物说明时，请同时填写产物链接。";
+      errorBox.hidden = false;
+      return;
+    }
+    if (artifactUrl && !isSafeArtifactUrl(artifactUrl)) {
+      errorBox.textContent = "产物链接格式不受支持；请使用 http(s)、file:// 或本地相对路径。";
+      errorBox.hidden = false;
+      return;
+    }
+    const artifact = artifactUrl
+      ? { url: artifactUrl, ...(artifactNote ? { note: artifactNote } : {}) }
+      : undefined;
 
     let start: string | undefined;
     let end: string | undefined;
@@ -332,7 +361,8 @@ export function openTaskDialog(options: TaskDialogOptions): void {
       durationDays,
       dependsOn,
       notes: notes || undefined,
-      tags: tags.length ? tags : undefined
+      tags: tags.length ? tags : undefined,
+      artifact
     };
 
     try {

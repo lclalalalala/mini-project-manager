@@ -9,6 +9,11 @@ export function normalizeDocument(input: ProjectDocument): ProjectDocument {
     task.title = task.title.trim();
     task.assignee = task.assignee?.trim() || undefined;
     task.tags = task.tags?.map((tag) => tag.trim()).filter(Boolean);
+    if (task.artifact) {
+      const url = task.artifact.url.trim();
+      const note = task.artifact.note?.trim();
+      task.artifact = url ? { url, ...(note ? { note } : {}) } : undefined;
+    }
     if (task.type === "summary") continue;
 
     if (task.type === "milestone" && task.start) {

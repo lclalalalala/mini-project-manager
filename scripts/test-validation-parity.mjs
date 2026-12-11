@@ -87,6 +87,42 @@ function buildCases(base) {
       document: structuredClone(base)
     },
     {
+      name: "valid-artifact-online",
+      document: mutate(base, (document) => {
+        task(document, "demo-design").artifact = {
+          url: "https://1drv.ms/example-design-spec",
+          note: "OneDrive 设计规范"
+        };
+      })
+    },
+    {
+      name: "valid-artifact-local-file",
+      document: mutate(base, (document) => {
+        task(document, "demo-design").artifact = {
+          url: "file:///Users/example/Documents/design-spec.pdf",
+          note: "本地设计稿"
+        };
+      })
+    },
+    {
+      name: "valid-artifact-relative",
+      document: mutate(base, (document) => {
+        task(document, "demo-design").artifact = {
+          url: "./artifacts/design-spec.pdf",
+          note: "项目内产物"
+        };
+      })
+    },
+    {
+      name: "invalid-artifact-scheme",
+      document: mutate(base, (document) => {
+        task(document, "demo-design").artifact = {
+          url: "javascript:alert(1)",
+          note: "Bad"
+        };
+      })
+    },
+    {
       name: "summary-dates",
       document: mutate(base, (document) => {
         const summary = task(document, "demo-website");

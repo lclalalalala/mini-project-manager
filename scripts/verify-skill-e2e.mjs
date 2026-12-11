@@ -139,6 +139,12 @@ function assertDocument(document) {
     durationDays: 5,
     assignee: "Design Team"
   });
+  if (
+    design.artifact?.url !== "https://example.com/design-spec"
+    || design.artifact?.note !== "Design specification"
+  ) {
+    throw new Error(`Task task-design artifact expected, got ${JSON.stringify(design.artifact)}`);
+  }
   expectDependencies(design, [
     { taskId: "task-requirements", type: "FS", lagDays: 0, lagUnit: "calendar" }
   ]);
