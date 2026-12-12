@@ -83,12 +83,12 @@ interface ProjectDocument {
 | `dependsOn[].lagDays` | 依赖延迟量 |
 | `dependsOn[].lagUnit` | `calendar`（自然日，默认）或 `working`（工作日） |
 | `assignee` | 负责人姓名或团队名，自由文本；可选 |
-| `artifact` | 产物链接与简短说明；可选 |
+| `artifact` | 产物链接与产物说明；可选 |
 | `artifact.url` | `https://…`、OneDrive 等在线文档、`file://` 本地文件、相对路径或 Windows 本地路径 |
 | `artifact.note` | 产物说明，最多 240 字符；可选 |
 | `extensions` | 未知或实验性字段的隔离区 |
 
-`workingDays` 是 UI 派生值，默认排除周六/周日，不写入 canonical JSON。
+`workingDays` 是 UI 派生值，默认排除周六/周日，不写入 canonical JSON。任务表单的工期输入按工作日填写；保存时会根据 `start` / `end` 换算为自然日 `durationDays`，并在提示行同时显示自然日和工作日。
 
 ## 3. JSON 示例
 

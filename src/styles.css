@@ -377,6 +377,10 @@ textarea:focus-visible {
   padding: 14px clamp(16px, 3vw, 36px) 0;
 }
 
+.stats[hidden] {
+  display: none;
+}
+
 .stat-card {
   padding: 11px 13px;
   border: 1px solid var(--border);
@@ -569,6 +573,7 @@ select {
 .task-table-wrap {
   overflow: auto;
   max-height: calc(100vh - 300px);
+  contain: paint;
 }
 
 .task-table {
@@ -1100,6 +1105,22 @@ tr:focus-within .row-actions {
   font-size: 10px;
 }
 
+.gantt-link-toggle {
+  gap: 5px;
+}
+
+.gantt-link-toggle[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+}
+
+.gantt-link-toggle[aria-pressed="true"]:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
 .legend-item {
   display: inline-flex;
   align-items: center;
@@ -1576,6 +1597,11 @@ tr:focus-within .row-actions {
   margin-bottom: 8px;
 }
 
+.form-section > .field + .field,
+.form-section > .field-hint + .field {
+  margin-top: 12px;
+}
+
 .form-section .field {
   margin: 0;
 }
@@ -1981,6 +2007,21 @@ output {
   cursor: default !important;
 }
 
+.gantt-shell.is-link-mode .gantt_task_link,
+.gantt-shell.is-link-mode .gantt_task_link * {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+}
+
+.gantt-shell.is-link-mode .gantt_task_link {
+  transition: filter 0.12s ease;
+}
+
+.gantt-shell.is-link-mode .gantt_task_link:hover {
+  --dhx-gantt-link-background: var(--danger);
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--danger) 56%, transparent));
+}
+
 .gantt_task_line.gantt_bar_task .gantt_task_content,
 .gantt_task_line.gantt_milestone .gantt_task_content {
   cursor: ew-resize !important;
@@ -2077,6 +2118,122 @@ output {
 
 .gantt-drag-tooltip[hidden] {
   display: none;
+}
+
+.gantt-shell.is-link-mode .gantt_task_line,
+.gantt-shell.is-link-mode .gantt_task_content,
+.gantt-shell.is-link-mode .gantt_task_progress {
+  cursor: crosshair !important;
+}
+
+.gantt-shell.is-link-mode .gantt_task_drag,
+.gantt-shell.is-link-mode .gantt_task_progress_drag {
+  display: none !important;
+}
+
+.gantt-shell.is-link-mode .gantt_link_control {
+  display: flex !important;
+  pointer-events: auto !important;
+}
+
+.gantt-shell.is-link-mode .gantt_link_control div {
+  display: block !important;
+  border-color: var(--text);
+  background: var(--surface);
+}
+
+.gantt-shell.is-link-mode .gantt_link_control div:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.gantt-link-popover {
+  position: fixed;
+  z-index: 1300;
+  display: grid;
+  gap: 12px;
+  width: min(360px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.gantt-link-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gantt-link-popover-head strong {
+  font-size: 14px;
+}
+
+.gantt-link-route {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 11px;
+}
+
+.gantt-link-route span {
+  color: var(--muted);
+}
+
+.gantt-link-route strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gantt-link-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.gantt-link-field select,
+.gantt-link-field input {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.gantt-link-lag-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.gantt-link-help {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.gantt-link-error {
+  margin: -4px 0 0;
+  color: var(--danger);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.gantt-link-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 2px;
 }
 
 .gantt_tooltip {

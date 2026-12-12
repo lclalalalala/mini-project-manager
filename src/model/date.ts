@@ -37,6 +37,18 @@ export function endFromDuration(start: string, durationDays: number): string {
   return addDays(start, Math.max(1, Math.trunc(durationDays)) - 1);
 }
 
+export function endFromWorkingDays(start: string, workingDays: number): string {
+  const date = parseISODate(start);
+  if (!date) return start;
+  let remaining = Math.max(0, Math.trunc(workingDays));
+  while (remaining > 0) {
+    const weekday = date.getDay();
+    if (weekday !== 0 && weekday !== 6) remaining -= 1;
+    if (remaining > 0) date.setDate(date.getDate() + 1);
+  }
+  return toISODate(date);
+}
+
 export function daysInclusive(start: string, end: string): number {
   const startDate = parseISODate(start);
   const endDate = parseISODate(end);

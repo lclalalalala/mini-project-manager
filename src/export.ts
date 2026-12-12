@@ -146,7 +146,7 @@ export function buildWorkbook(document: ProjectDocument): WorkBook {
     ["durationDays", "自然日"],
     ["Gantt", "每日一列；合并单元格和填充颜色表示任务条；今天列浅红、周末浅灰"],
     ["assignee", "负责人姓名，自由文本"],
-    ["artifact", "产物链接与简短说明；支持在线文档、file:// 和相对路径"],
+    ["artifact", "产物链接与产物说明；支持在线文档、file:// 和相对路径"],
     ["dependsOn", "JSON 中是数组；CSV 中为 taskId:type[:lagDays[:lagUnit]]"],
     ["lagUnit", "calendar（自然日）/ working（工作日）"],
     ["revision", "每次保存递增"]

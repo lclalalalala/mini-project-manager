@@ -1,7 +1,14 @@
 import { gantt } from "dhtmlx-gantt";
 import "dhtmlx-gantt/codebase/dhtmlxgantt.css";
-import type { Filters, ProjectDocument, ProjectTask } from "../types";
-import { STATUS_LABELS, TYPE_LABELS } from "../types";
+import type { DependencyType, Filters, LagUnit, ProjectDocument, ProjectTask } from "../types";
+import {
+  DEPENDENCY_LABELS,
+  DEPENDENCY_TYPES,
+  LAG_UNITS,
+  LAG_UNIT_LABELS,
+  STATUS_LABELS,
+  TYPE_LABELS
+} from "../types";
 import { filtersActive, isOverdue, visibleRows, type TaskRow } from "../filters";
 import { addDays, daysInclusive, formatRange, parseISODate, toISODate, todayISO, workingDaysInclusive } from "../model/date";
 import type { ProjectStore } from "../store";
@@ -13,6 +20,7 @@ export interface GanttViewOptions {
   filters: Filters;
   onEdit: (taskId: string) => void;
   onClearFilters: () => void;
+  onRemoveDependency: (sourceId: string, targetId: string, type: DependencyType) => void | Promise<void>;
 }
 
 type GanttScale = "day" | "week" | "month";
@@ -29,14 +37,29 @@ let taskDragCancelHandler: string | number | null = null;
 let rowDragStartHandler: string | number | null = null;
 let rowDragBeforeEndHandler: string | number | null = null;
 let rowDragEndHandler: string | number | null = null;
+let linkBeforeAddHandler: string | number | null = null;
+let linkDragEndHandler: string | number | null = null;
+let linkClickHandler: string | number | null = null;
 let tooltipReadyHandler: string | number | null = null;
 let pluginsInitialized = false;
 let ganttDragging = false;
+let parsingGantt = false;
 let lastDragAt = 0;
 let pointerDown: { x: number; y: number } | null = null;
 let dragTooltip: HTMLElement | null = null;
+let linkMode = false;
+let linkPopover: HTMLElement | null = null;
+let linkPopoverCleanup: (() => void) | null = null;
 
 const LINK_TYPES = { FS: "0", SS: "1", FF: "2", SF: "3" } as const;
+const LINK_TYPES_FROM_GANTT: Record<string, DependencyType> = {
+  "0": "FS",
+  "1": "SS",
+  "2": "FF",
+  "3": "SF"
+};
+const GANTT_HINT_DEFAULT = "拖动任务条移动，拖两端调整工期，拖进度点改进度，拖表格行上下排序";
+const GANTT_HINT_LINK = "依赖关系模式：从起点任务拖到终点任务；单击已有连线可删除；Esc 退出";
 
 export function renderGanttView(root: HTMLElement, options: GanttViewOptions): void {
   currentOptions = options;
@@ -78,9 +101,12 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
             <span class="legend-item"><span class="legend-swatch is-milestone"></span>里程碑</span>
             <span class="legend-item"><span class="legend-swatch is-today"></span>今天</span>
             <span class="legend-item">${icon("link", "icon-sm")} 依赖</span>
-            <span class="gantt-hint">拖动任务条移动，拖两端调整工期，拖进度点改进度，拖表格行上下排序</span>
+            <span class="gantt-hint" data-gantt-hint>${linkMode ? GANTT_HINT_LINK : GANTT_HINT_DEFAULT}</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px">
+            <button class="btn btn-small btn-ghost gantt-link-toggle" type="button" data-gantt-link-mode aria-pressed="${linkMode}">
+              ${icon("link", "icon-sm")}添加依赖关系
+            </button>
             <div class="scale-switch" role="group" aria-label="时间尺度">
               <button type="button" data-gantt-scale="day" aria-pressed="${scale === "day"}">日</button>
               <button type="button" data-gantt-scale="week" aria-pressed="${scale === "week"}">周</button>
@@ -103,6 +129,11 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
   }
 
   root.onclick = (event) => {
+    const linkButton = (event.target as Element).closest<HTMLElement>("[data-gantt-link-mode]");
+    if (linkButton) {
+      setGanttLinkMode(!linkMode);
+      return;
+    }
     const scaleButton = (event.target as Element).closest<HTMLElement>("[data-gantt-scale]");
     if (scaleButton?.dataset.ganttScale) {
       scale = scaleButton.dataset.ganttScale as GanttScale;
@@ -135,10 +166,16 @@ export function renderGanttView(root: HTMLElement, options: GanttViewOptions): v
     gantt.config.start_date = bounds.start;
     gantt.config.end_date = bounds.end;
     applyScale();
-    gantt.clearAll();
-    gantt.parse(toGanttData(options.document, rows) as never);
-    gantt.render();
-    restoreScrollState(scroll);
+    parsingGantt = true;
+    try {
+      gantt.clearAll();
+      gantt.parse(toGanttData(options.document, rows) as never);
+      gantt.render();
+      restoreScrollState(scroll);
+    } finally {
+      parsingGantt = false;
+    }
+    syncGanttLinkModeUI();
   } catch (error) {
     console.error("Gantt render failed", error);
     root.innerHTML = `
@@ -173,16 +210,16 @@ function initializeGantt(target: HTMLElement): void {
   gantt.config.work_time = false;
   gantt.config.round_dnd_dates = true;
   gantt.config.auto_scheduling = false;
-  gantt.config.drag_move = true;
-  gantt.config.drag_resize = true;
-  gantt.config.drag_progress = true;
-  gantt.config.drag_links = false;
+  gantt.config.drag_move = !linkMode;
+  gantt.config.drag_resize = !linkMode;
+  gantt.config.drag_progress = !linkMode;
+  gantt.config.drag_links = linkMode;
   gantt.config.details_on_create = false;
   gantt.config.details_on_dblclick = false;
   gantt.config.open_tree_initially = true;
   gantt.config.show_links = true;
   gantt.config.show_progress = true;
-  gantt.config.order_branch = "marker";
+  gantt.config.order_branch = linkMode ? false : "marker";
   gantt.config.order_branch_free = false;
   gantt.config.row_height = 38;
   gantt.config.bar_height = 20;
@@ -201,7 +238,7 @@ function initializeGantt(target: HTMLElement): void {
     },
     { name: "assignee", label: "负责人", align: "left", width: 64, template: (task) => escapeHtml((task as { assignee?: string }).assignee ?? "") },
     { name: "start_date", label: "开始", align: "center", width: 74 },
-    { name: "duration", label: "天", align: "center", width: 40 }
+    { name: "duration", label: "自然日", align: "center", width: 48 }
   ];
   gantt.templates.task_text = (_start: Date, _end: Date, task: { text?: string }) =>
     escapeHtml(task.text ?? "");
@@ -253,12 +290,14 @@ function initializeGantt(target: HTMLElement): void {
     if (Date.now() - lastDragAt < 350) return false;
     const target = event?.target as Element | undefined;
     if (target?.closest(".gantt_tree_icon")) return true;
+    if (linkMode) return false;
     currentOptions?.onEdit(String(id));
     return false;
   });
   detachGanttEvent(taskDragStartHandler);
   taskDragStartHandler = gantt.attachEvent("onBeforeTaskDrag", (id, mode) => {
     lastDragAt = Date.now();
+    if (linkMode) return false;
     const task = currentOptions?.store.getTask(String(id));
     if (!task || task.type === "summary") return false;
     if (mode === "progress" && task.type !== "task") return false;
@@ -285,7 +324,7 @@ function initializeGantt(target: HTMLElement): void {
   detachGanttEvent(rowDragStartHandler);
   rowDragStartHandler = gantt.attachEvent("onRowDragStart", () => {
     const options = currentOptions;
-    return !options || !filtersActive(options.filters);
+    return !linkMode && (!options || !filtersActive(options.filters));
   });
   detachGanttEvent(rowDragBeforeEndHandler);
   rowDragBeforeEndHandler = gantt.attachEvent("onBeforeRowDragEnd", (id, parent) => {
@@ -300,6 +339,38 @@ function initializeGantt(target: HTMLElement): void {
   rowDragEndHandler = gantt.attachEvent("onRowDragEnd", (id) => {
     syncGanttOrder(String(id));
   });
+  detachGanttEvent(linkBeforeAddHandler);
+  linkBeforeAddHandler = gantt.attachEvent("onBeforeLinkAdd", () => parsingGantt);
+  detachGanttEvent(linkDragEndHandler);
+  linkDragEndHandler = gantt.attachEvent("onLinkDragEnd", (state) => {
+    if (parsingGantt || !linkMode) return;
+    const sourceId = state.link_source_id ? String(state.link_source_id) : "";
+    const targetId = state.link_target_id ? String(state.link_target_id) : "";
+    if (!sourceId || !targetId) return;
+    if (sourceId === targetId) {
+      showToast("不能将任务连接到自身", "error");
+      return;
+    }
+    openGanttLinkPopover(
+      sourceId,
+      targetId,
+      linkTypeFromEndpoints(Boolean(state.link_from_start), Boolean(state.link_to_start)),
+      0
+    );
+  });
+  detachGanttEvent(linkClickHandler);
+  linkClickHandler = gantt.attachEvent("onLinkClick", (id) => {
+    if (!linkMode) return false;
+    const link = gantt.getLink(id);
+    if (!link) return false;
+    const type = LINK_TYPES_FROM_GANTT[String(link.type)];
+    if (!type) return false;
+    closeGanttLinkPopover();
+    void currentOptions?.onRemoveDependency(String(link.source), String(link.target), type);
+    return false;
+  });
+  document.removeEventListener("keydown", handleGanttLinkKeydown);
+  document.addEventListener("keydown", handleGanttLinkKeydown);
   target.addEventListener("mousedown", (event) => {
     if (event.button === 0) pointerDown = { x: event.clientX, y: event.clientY };
   }, true);
@@ -311,6 +382,184 @@ function initializeGantt(target: HTMLElement): void {
   }, true);
   host = target;
   gantt.init(target);
+  syncGanttLinkModeUI();
+}
+
+function setGanttLinkMode(next: boolean): void {
+  linkMode = next;
+  if (!linkMode) closeGanttLinkPopover();
+  try {
+    gantt.ext.tooltips?.tooltip.hide();
+  } catch {
+    // Tooltips are optional.
+  }
+  syncGanttLinkModeUI();
+  if (host) {
+    try {
+      gantt.render();
+    } catch {
+      // The next render will recreate the handles.
+    }
+  }
+}
+
+function syncGanttLinkModeUI(): void {
+  const root = currentRoot;
+  if (!root) return;
+  const button = root.querySelector<HTMLElement>("[data-gantt-link-mode]");
+  button?.setAttribute("aria-pressed", String(linkMode));
+  const hint = root.querySelector<HTMLElement>("[data-gantt-hint]");
+  if (hint) hint.textContent = linkMode ? GANTT_HINT_LINK : GANTT_HINT_DEFAULT;
+  root.querySelector(".gantt-shell")?.classList.toggle("is-link-mode", linkMode);
+  if (!host) return;
+  gantt.config.drag_links = linkMode;
+  gantt.config.drag_move = !linkMode;
+  gantt.config.drag_resize = !linkMode;
+  gantt.config.drag_progress = !linkMode;
+  gantt.config.order_branch = linkMode ? false : "marker";
+}
+
+function handleGanttLinkKeydown(event: KeyboardEvent): void {
+  if (event.key !== "Escape") return;
+  if (linkPopover) {
+    event.preventDefault();
+    closeGanttLinkPopover();
+    return;
+  }
+  if (linkMode) {
+    event.preventDefault();
+    setGanttLinkMode(false);
+  }
+}
+
+function linkTypeFromEndpoints(fromStart: boolean, toStart: boolean): DependencyType {
+  if (fromStart && toStart) return "SS";
+  if (fromStart) return "SF";
+  return toStart ? "FS" : "FF";
+}
+
+function openGanttLinkPopover(
+  sourceId: string,
+  targetId: string,
+  type: DependencyType,
+  lagDays: number
+): void {
+  const options = currentOptions;
+  if (!options) return;
+  const source = options.store.getTask(sourceId);
+  const target = options.store.getTask(targetId);
+  if (!source || !target) return;
+
+  closeGanttLinkPopover();
+  const popover = document.createElement("div");
+  popover.className = "gantt-link-popover";
+  popover.setAttribute("role", "dialog");
+  popover.setAttribute("aria-label", "添加依赖");
+  popover.innerHTML = `
+    <div class="gantt-link-popover-head">
+      <strong>添加依赖</strong>
+      <button class="icon-button" type="button" data-link-close aria-label="关闭">${icon("x", "icon-sm")}</button>
+    </div>
+    <div class="gantt-link-route">
+      <span>前置任务</span>
+      <strong title="${escapeHtml(source.title)}">${escapeHtml(source.title)}</strong>
+      <span>后续任务</span>
+      <strong title="${escapeHtml(target.title)}">${escapeHtml(target.title)}</strong>
+    </div>
+    <label class="gantt-link-field">
+      <span>依赖类型</span>
+      <select data-link-type>
+        ${DEPENDENCY_TYPES.map((item) => `<option value="${item}"${item === type ? " selected" : ""}>${item} · ${DEPENDENCY_LABELS[item]}</option>`).join("")}
+      </select>
+    </label>
+    <div class="gantt-link-lag-grid">
+      <label class="gantt-link-field">
+        <span>Lag</span>
+        <input data-link-lag type="number" step="1" value="${lagDays}" inputmode="numeric">
+      </label>
+      <label class="gantt-link-field">
+        <span>单位</span>
+        <select data-link-unit>
+          ${LAG_UNITS.map((unit) => `<option value="${unit}"${unit === "calendar" ? " selected" : ""}>${LAG_UNIT_LABELS[unit]}</option>`).join("")}
+        </select>
+      </label>
+    </div>
+    <p class="gantt-link-help">根据拖动方向预选，可修改。</p>
+    <p class="gantt-link-error" data-link-error hidden></p>
+    <div class="gantt-link-actions">
+      <button class="btn btn-small btn-ghost" type="button" data-link-cancel>取消</button>
+      <button class="btn btn-small btn-primary" type="button" data-link-confirm>添加依赖</button>
+    </div>
+  `;
+  document.body.append(popover);
+  linkPopover = popover;
+  positionGanttLinkPopover(popover, targetId);
+
+  const error = popover.querySelector<HTMLElement>("[data-link-error]");
+  const showError = (message: string): void => {
+    if (!error) return;
+    error.textContent = message;
+    error.hidden = false;
+  };
+  const onPointerDown = (event: PointerEvent): void => {
+    if (!popover.contains(event.target as Node)) closeGanttLinkPopover();
+  };
+  document.addEventListener("pointerdown", onPointerDown, true);
+  linkPopoverCleanup = () => document.removeEventListener("pointerdown", onPointerDown, true);
+
+  popover.querySelector("[data-link-close]")?.addEventListener("click", closeGanttLinkPopover);
+  popover.querySelector("[data-link-cancel]")?.addEventListener("click", closeGanttLinkPopover);
+  popover.querySelector("[data-link-confirm]")?.addEventListener("click", () => {
+    const selectedType = popover.querySelector<HTMLSelectElement>("[data-link-type]")?.value as DependencyType | undefined;
+    const lagValue = popover.querySelector<HTMLInputElement>("[data-link-lag]")?.value.trim() ?? "";
+    const lagUnit = popover.querySelector<HTMLSelectElement>("[data-link-unit]")?.value as LagUnit | undefined;
+    const parsedLag = lagValue === "" ? 0 : Number(lagValue);
+    if (!selectedType || !DEPENDENCY_TYPES.includes(selectedType)) {
+      showError("请选择有效的依赖类型。");
+      return;
+    }
+    if (!Number.isFinite(parsedLag)) {
+      showError("Lag 必须是有效数字。");
+      return;
+    }
+    if (error) error.hidden = true;
+    try {
+      options.store.addDependency(targetId, {
+        taskId: sourceId,
+        type: selectedType,
+        lagDays: parsedLag,
+        lagUnit: lagUnit ?? "calendar"
+      });
+      closeGanttLinkPopover();
+      showToast(`已添加依赖：${source.title} → ${target.title}`);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message.split("\n")[0] : "添加依赖失败。";
+      showError(message || "添加依赖失败。");
+    }
+  });
+  popover.querySelector<HTMLSelectElement>("[data-link-type]")?.focus();
+}
+
+function positionGanttLinkPopover(popover: HTMLElement, targetId: string): void {
+  const node = gantt.getTaskNode(targetId);
+  const rect = node?.getBoundingClientRect();
+  const margin = 12;
+  const width = popover.offsetWidth;
+  const height = popover.offsetHeight;
+  let left = rect ? rect.left : (window.innerWidth - width) / 2;
+  let top = rect ? rect.bottom + 8 : (window.innerHeight - height) / 2;
+  if (rect && top + height > window.innerHeight - margin) top = rect.top - height - 8;
+  left = Math.max(margin, Math.min(left, window.innerWidth - width - margin));
+  top = Math.max(margin, Math.min(top, window.innerHeight - height - margin));
+  popover.style.left = `${left}px`;
+  popover.style.top = `${top}px`;
+}
+
+function closeGanttLinkPopover(): void {
+  linkPopoverCleanup?.();
+  linkPopoverCleanup = null;
+  linkPopover?.remove();
+  linkPopover = null;
 }
 
 function configureTaskTooltips(): void {
@@ -600,6 +849,9 @@ export function destroyGantt(): void {
   // Keep the singleton instance alive. DHTMLX 10 can re-init on a new host
   // after the old container is removed; calling destructor() here prevents
   // a later gantt.init() from rendering again.
+  linkMode = false;
+  closeGanttLinkPopover();
+  document.removeEventListener("keydown", handleGanttLinkKeydown);
   host = null;
   hideGanttDragTooltip();
 }

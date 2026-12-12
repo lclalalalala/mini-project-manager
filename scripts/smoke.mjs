@@ -29,6 +29,9 @@ page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
 try {
   await page.goto(appUrl, { waitUntil: "load" });
   await page.locator("#welcome").waitFor({ state: "visible" });
+  if (await page.locator("html").getAttribute("data-palette") !== "ocean") {
+    throw new Error("default palette is not ocean");
+  }
   await page.locator("#welcome-demo").click();
   await page.locator("#workspace").waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelectorAll(".task-table tbody tr").length >= 7);
@@ -64,6 +67,22 @@ try {
   if (!listHeaders?.includes("产物") || listHeaders.includes("标签")) {
     throw new Error("task list artifact column was not applied");
   }
+
+  await page.locator("#add-task-button").click();
+  await page.locator("#task-start-input").fill("2026-12-12");
+  await page.locator("#task-start-input").dispatchEvent("change");
+  await page.locator("#task-duration-input").fill("1");
+  await page.locator("#task-duration-input").dispatchEvent("change");
+  const workingDayEnd = await page.locator("#task-end-input").inputValue();
+  const workingDayHint = await page.locator("#duration-hint").textContent();
+  if (
+    workingDayEnd !== "2026-12-14"
+    || !workingDayHint?.includes("自然日 3 天")
+    || !workingDayHint.includes("工作日 1 天")
+  ) {
+    throw new Error(`working-day duration did not sync calendar days: ${workingDayEnd} ${workingDayHint}`);
+  }
+  await page.locator("#task-dialog [data-close-dialog]").click();
 
   await page.locator("#add-task-button").click();
   await page.locator("#task-title-input").fill("Smoke 新任务");
@@ -162,6 +181,73 @@ try {
   if (!linkPointerState || linkPointerState.link !== "none" || !linkPointerState.descendants) {
     throw new Error("gantt dependency links should not capture pointer events");
   }
+
+  await page.locator("[data-gantt-link-mode]").click();
+  if (await page.locator("[data-gantt-link-mode]").getAttribute("aria-pressed") !== "true") {
+    throw new Error("gantt link mode did not activate");
+  }
+  const linkHandle = page.locator('.gantt_task_line[data-task-id="demo-req"] .gantt_link_control.task_right div');
+  const linkTarget = page.locator('.gantt_task_line[data-task-id="demo-launch"]');
+  const linkHandleBox = await linkHandle.boundingBox();
+  const linkTargetBox = await linkTarget.boundingBox();
+  if (!linkHandleBox || !linkTargetBox) throw new Error("gantt link drag targets missing");
+  await page.mouse.move(linkHandleBox.x + linkHandleBox.width / 2, linkHandleBox.y + linkHandleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(linkTargetBox.x + 8, linkTargetBox.y + linkTargetBox.height / 2, { steps: 24 });
+  await page.mouse.up();
+  await page.locator(".gantt-link-popover").waitFor({ state: "visible" });
+  if (await page.locator("[data-link-type] option").count() !== 4) {
+    throw new Error("gantt link popover is missing dependency types");
+  }
+  if (await page.locator("[data-link-type]").inputValue() !== "FS") {
+    throw new Error("gantt link popover did not preselect FS");
+  }
+  await page.locator("[data-link-lag]").fill("2");
+  await page.locator("[data-link-confirm]").click();
+  await page.waitForFunction((count) => document.querySelectorAll(".gantt_task_link").length > count, links);
+  const addedLink = await page.evaluate(() =>
+    window.gantt.getLinks().find((link) =>
+      String(link.source) === "demo-req"
+      && String(link.target) === "demo-launch"
+      && String(link.type) === "0"));
+  if (!addedLink || addedLink.lag !== 2) {
+    throw new Error(`gantt link mode did not persist the dependency: ${JSON.stringify(addedLink)}`);
+  }
+  const addedLinkNode = page.locator('.gantt_task_link[link_id="demo-launch::demo-req::FS"]');
+  if (await addedLinkNode.evaluate((element) => getComputedStyle(element).cursor) !== "pointer") {
+    throw new Error("existing gantt link does not become clickable in link mode");
+  }
+  const linkPoint = await addedLinkNode.evaluate((element) => {
+    for (const wrapper of element.querySelectorAll(".gantt_line_wrapper")) {
+      const rect = wrapper.getBoundingClientRect();
+      const points = [
+        [rect.left + rect.width / 2, rect.top + rect.height / 2],
+        [rect.left + rect.width * 0.25, rect.top + rect.height / 2],
+        [rect.left + rect.width * 0.75, rect.top + rect.height / 2],
+        [rect.left + rect.width / 2, rect.top + rect.height * 0.25],
+        [rect.left + rect.width / 2, rect.top + rect.height * 0.75]
+      ];
+      const match = points.find(([x, y]) =>
+        document.elementFromPoint(x, y)?.closest(".gantt_task_link") === element);
+      if (match) return { x: match[0], y: match[1] };
+    }
+    return null;
+  });
+  if (!linkPoint) throw new Error("no clickable point found on gantt link");
+  await page.mouse.move(linkPoint.x, linkPoint.y);
+  await page.mouse.click(linkPoint.x, linkPoint.y);
+  await page.locator("#confirm-dialog[open]").waitFor({ state: "visible" });
+  const removeLinkText = await page.locator("#confirm-dialog").textContent();
+  if (!removeLinkText?.includes("删除依赖关系") || !removeLinkText.includes("需求与范围")) {
+    throw new Error(`gantt link deletion confirmation is missing context: ${removeLinkText}`);
+  }
+  await page.locator("#confirm-dialog [data-confirm-ok]").click();
+  await page.waitForFunction((count) => document.querySelectorAll(".gantt_task_link").length === count, links);
+  await page.keyboard.press("Escape");
+  if (await page.locator("[data-gantt-link-mode]").getAttribute("aria-pressed") !== "false") {
+    throw new Error("Escape did not exit gantt link mode");
+  }
+
   const milestoneBar = page.locator(".gantt_task_line.gantt_milestone").first();
   const milestoneContent = milestoneBar.locator(".gantt_task_content");
   const milestoneBox = await milestoneContent.boundingBox();
@@ -197,6 +283,14 @@ try {
   await page.locator("#theme-button").click();
   const themeAfter = await page.locator("html").getAttribute("data-theme");
   if (themeBefore === themeAfter) throw new Error("theme toggle did not change theme");
+  if (themeAfter !== "dark") {
+    await page.locator("#theme-button").click();
+    await page.waitForTimeout(300);
+  }
+  if (await page.locator("html").getAttribute("data-theme") !== "dark") {
+    throw new Error("dark theme did not activate");
+  }
+  await page.waitForTimeout(300);
 
   await page.locator("#more-button").click();
   await page.locator("[data-menu-palette='forest']").click();
@@ -206,6 +300,11 @@ try {
   if (await page.locator("html").getAttribute("data-palette") !== "ocean") throw new Error("palette reset failed");
 
   await page.locator("[data-view='list']").click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(100);
+  const mobileScrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  if (mobileScrollWidth > 390) throw new Error(`task table leaks mobile horizontal overflow: ${mobileScrollWidth}`);
+  await page.setViewportSize({ width: 1440, height: 960 });
   const dateBeforeDrag = await page.locator("tr[data-row-id='demo-design'] .date-cell").textContent();
   await page.locator("[data-view='gantt']").click();
   await page.waitForSelector(".gantt_task_line");

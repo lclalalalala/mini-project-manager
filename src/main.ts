@@ -1,4 +1,5 @@
-import type { FileState, Filters, TaskStatus, ViewId } from "./types";
+import type { DependencyType, FileState, Filters, TaskStatus, ViewId } from "./types";
+import { DEPENDENCY_LABELS } from "./types";
 import { collectTags, createFilters } from "./filters";
 import { createEmptyDocument, toStoredDocument } from "./model/schema";
 import { ProjectValidationError } from "./model/validation";
@@ -557,7 +558,8 @@ function renderView(): void {
       document: store.snapshot,
       filters,
       onEdit: openTask,
-      onClearFilters: clearFilters
+      onClearFilters: clearFilters,
+      onRemoveDependency: removeGanttDependency
     });
   }
 }
@@ -603,6 +605,33 @@ async function deleteTask(taskId: string): Promise<void> {
   if (store !== deleteStore) return;
   deleteStore.deleteTaskCascade(taskId);
   showToast(total > 1 ? `已删除 ${total} 个任务` : "任务已删除");
+}
+
+async function removeGanttDependency(
+  sourceId: string,
+  targetId: string,
+  type: DependencyType
+): Promise<void> {
+  const activeStore = store;
+  if (!activeStore) return;
+  const source = activeStore.getTask(sourceId);
+  const target = activeStore.getTask(targetId);
+  if (!source || !target) return;
+  const dependency = target.dependsOn.find((item) => item.taskId === sourceId && item.type === type);
+  if (!dependency) return;
+  const confirmed = await confirmAction({
+    title: "删除依赖关系",
+    message: `确定删除“${source.title}” → “${target.title}”的依赖关系（${type} · ${DEPENDENCY_LABELS[type]}）吗？任务本身不会被删除。`,
+    confirmLabel: "删除依赖关系",
+    danger: true
+  });
+  if (!confirmed || store !== activeStore) return;
+  try {
+    activeStore.removeDependency(targetId, { taskId: sourceId, type });
+    showToast("依赖关系已删除");
+  } catch (error) {
+    showToast(error instanceof Error ? error.message.split("\n")[0] : "删除依赖关系失败", "error");
+  }
 }
 
 function deleteConfirmation(title: string, count: number): Promise<boolean> {
@@ -1310,7 +1339,7 @@ async function showLicenses(): Promise<void> {
   await confirmAction({
     title: "开源许可",
     message: [
-      "Mini Project Manager 1.0.1",
+      "Mini Project Manager 1.1.0",
       "",
       "运行时依赖：",
       "• DHTMLX Gantt Community Edition 10.1.1 — MIT — Copyright (c) 2026 XB Software",
@@ -1449,7 +1478,9 @@ function readViewPreference(): ViewId {
 
 function readPalettePreference(): PaletteId {
   const saved = readPref(PREF_PALETTE);
-  return saved === "forest" || saved === "sunset" || saved === "ocean" ? saved : "ocean";
+  return saved === "forest" || saved === "sunset" || saved === "ocean"
+    ? saved
+    : "ocean";
 }
 
 function readPref(key: string): string | null {

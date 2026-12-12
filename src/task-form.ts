@@ -21,7 +21,14 @@ import {
 } from "./types";
 import { flattenTree, getDescendantIds } from "./model/graph";
 import { cloneTask } from "./model/schema";
-import { formatDateLong, daysInclusive, endFromDuration, todayISO, workingDaysInclusive } from "./model/date";
+import {
+  formatDateLong,
+  daysInclusive,
+  endFromDuration,
+  endFromWorkingDays,
+  todayISO,
+  workingDaysInclusive
+} from "./model/date";
 import { ProjectValidationError } from "./model/validation";
 import { isSafeArtifactUrl } from "./model/artifact";
 import type { ProjectStore } from "./store";
@@ -54,6 +61,9 @@ export function openTaskDialog(options: TaskDialogOptions): void {
   const initialStart = task?.start ?? todayISO();
   const initialDuration = task?.durationDays ?? 1;
   const initialEnd = task?.end ?? endFromDuration(initialStart, initialDuration);
+  const initialWorkingDuration = task?.start && task?.end
+    ? workingDaysInclusive(task.start, task.end)
+    : workingDaysInclusive(initialStart, initialEnd);
   const initialProgress = task?.progress ?? 0;
   const initialStatus = task?.status ?? options.defaultStatus;
   const initialPriority = task?.priority ?? "P2";
@@ -101,7 +111,7 @@ export function openTaskDialog(options: TaskDialogOptions): void {
           </select>
         </div>
         <div class="field">
-          <label for="task-key-input">短键 <span class="hint">可选</span></label>
+          <label for="task-key-input">短键 <span class="hint">选填</span></label>
           <input id="task-key-input" name="key" type="text" maxlength="24" autocomplete="off" value="${escapeHtml(task?.key ?? "")}" placeholder="例如：DESIGN">
         </div>
         <div class="field">
@@ -121,8 +131,8 @@ export function openTaskDialog(options: TaskDialogOptions): void {
             <input id="task-end-input" name="end" type="date" value="${initialEnd}">
           </div>
           <div class="field" id="duration-field">
-            <label for="task-duration-input">工期（自然日）</label>
-            <input id="task-duration-input" name="durationDays" type="number" min="1" step="1" value="${initialDuration}">
+            <label for="task-duration-input">工期（工作日）</label>
+            <input id="task-duration-input" name="workingDays" type="number" min="0" step="1" value="${initialWorkingDuration}">
           </div>
         </div>
         <p class="field-hint" id="duration-hint"></p>
@@ -152,13 +162,12 @@ export function openTaskDialog(options: TaskDialogOptions): void {
       <fieldset class="form-section">
         <legend>产物</legend>
         <div class="field">
-          <label for="task-artifact-url-input">产物链接 <span class="hint">可选</span></label>
-          <p class="field-hint" id="task-artifact-hint">支持 OneDrive、在线文档、file:// 本地文件或相对路径。</p>
-          <input id="task-artifact-url-input" name="artifactUrl" type="text" inputmode="url" maxlength="2000" autocomplete="off" aria-describedby="task-artifact-hint" value="${escapeHtml(task?.artifact?.url ?? "")}" placeholder="https://… 或 ./artifacts/design.pdf">
+          <label for="task-artifact-url-input">产物链接 <span class="hint">选填</span></label>
+          <input id="task-artifact-url-input" name="artifactUrl" type="text" inputmode="url" maxlength="2000" autocomplete="off" value="${escapeHtml(task?.artifact?.url ?? "")}" placeholder="https://… 或 ./artifacts/design.pdf">
         </div>
         <div class="field">
-          <label for="task-artifact-note-input">简短说明</label>
-          <input id="task-artifact-note-input" name="artifactNote" type="text" maxlength="240" autocomplete="off" value="${escapeHtml(task?.artifact?.note ?? "")}" placeholder="例如：最终视觉稿与组件清单">
+          <label for="task-artifact-note-input">产物说明</label>
+          <input id="task-artifact-note-input" name="artifactNote" type="text" maxlength="240" autocomplete="off" value="${escapeHtml(task?.artifact?.note ?? "")}" placeholder="例如：最终视觉稿及组件清单">
         </div>
       </fieldset>
       <fieldset class="form-section">
@@ -197,11 +206,11 @@ export function openTaskDialog(options: TaskDialogOptions): void {
 
   const syncDates = (source: "start" | "end" | "duration"): void => {
     if (source !== "end" && startInput.value && durationInput.value) {
-      endInput.value = endFromDuration(startInput.value, Number(durationInput.value) || 1);
+      endInput.value = endFromWorkingDays(startInput.value, Number(durationInput.value) || 0);
     } else if (source === "end" && startInput.value && endInput.value) {
-      durationInput.value = String(Math.max(1, daysInclusive(startInput.value, endInput.value)));
+      durationInput.value = String(workingDaysInclusive(startInput.value, endInput.value));
     } else if (source === "duration" && startInput.value) {
-      endInput.value = endFromDuration(startInput.value, Number(durationInput.value) || 1);
+      endInput.value = endFromWorkingDays(startInput.value, Number(durationInput.value) || 0);
     }
     updateDurationHint();
   };
@@ -328,7 +337,7 @@ export function openTaskDialog(options: TaskDialogOptions): void {
     } else {
       start = startInput.value || undefined;
       end = type === "milestone" ? start : (endInput.value || undefined);
-      durationDays = type === "milestone" ? 1 : Number(durationInput.value) || undefined;
+      durationDays = type === "milestone" ? 1 : start && end ? daysInclusive(start, end) : undefined;
       if (start && end && end < start) {
         errorBox.textContent = "结束日期不能早于开始日期。";
         errorBox.hidden = false;
