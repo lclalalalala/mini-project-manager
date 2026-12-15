@@ -96,7 +96,6 @@ async function assertNoDevelopmentContent(directory) {
 
 async function assertExactFiles(directory) {
   const expected = new Set([
-    "README.md",
     "SKILL.md",
     "assets/project-manager.html",
     "examples/minimal-project.json",

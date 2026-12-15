@@ -64,7 +64,7 @@ dependencies, migrations, or anything you are unsure about. For a simple
 progress or assignee update, the rules below are sufficient.
 
 Never open, read, grep, diff, hash, or inspect `assets/project-manager.html` in
-any way; it is an opaque 3.7 MB template. Do not run `cat`, `head`, `tail`,
+any way; it is an opaque 2.5 MB template. Do not run `cat`, `head`, `tail`,
 `sed`, `rg`, `wc`, `strings`, or `file` on it. Never extract, evaluate, or
 rewrite its inline JavaScript.
 
