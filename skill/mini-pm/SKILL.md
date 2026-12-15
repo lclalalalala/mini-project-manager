@@ -1,124 +1,448 @@
 ---
 name: mini-pm
 description: >
-  Edit and validate a Mini Project Manager project-data.json: add, update,
-  delete, or reorder tasks; manage summaries, milestones, dependencies, dates,
-  progress, assignees, tags, notes, and artifact links; run the bundled validator. Also creates
-  the offline project-manager.html workspace for human viewing. Use when the
-  user asks to plan, track, update, review, or validate a project in an offline
-  folder.
+  创建、规划和管理 Mini Project Manager 本地项目管理工作区。
+  支持项目初始化、项目计划、任务拆解、甘特图排期、任务层级、
+  里程碑、前置依赖、进度跟踪、负责人、优先级、标签、备注、
+  交付物管理及项目数据校验。
+  通过直接编辑 project-data.json 维护项目数据。
+  支持 File Mode（直接打开本地 HTML 文件）和 Server Mode
+  （通过内置 serve-project.mjs 启动本地 HTTP 服务）两种运行模式。
+  当用户需要创建项目、制定计划、管理任务、更新进度、查询项目情况、
+  校验项目数据或启动和停止项目管理服务时使用此技能。
 ---
 
 # Mini Project Manager
 
-## Core job
+## 1. 核心职责
 
-This skill lets an agent edit a project's canonical JSON directly and prove the
-result is valid. The HTML panel is for humans; treat it as an opaque, read-only
-template.
+Mini Project Manager 是一个基于本地 JSON 数据和独立 HTML 界面的项目管理工具。
 
-## Hard constraints
+本技能负责项目工作区初始化、项目数据维护、数据校验及本地服务管理。
 
-- The only writable file is `project-data.json`.
-- The only read targets are `project-data.json`, `references/data-model.md`, and
-  `examples/minimal-project.json`.
-- Never open, read, grep, diff, hash, copy, edit, or format
-  `project-manager.html` or `assets/project-manager.html`.
-- Never use a browser, browser automation, or screenshots to preview or verify
-  the project.
-- Do not start the local viewer server unless the user asks; never open its URL.
-- Never run `npm`, build, test, or dev commands.
-- Do not create README, license, notice, script, or other extra files in the
-  project.
-- Validation means running the bundled validator and reaching exit code `0`.
+### 1.1 项目管理
 
-For every project change:
+- 创建项目及制定项目计划。
+- 拆解任务、组织工作阶段及任务层级。
+- 管理任务排期、工期、里程碑及前置依赖。
+- 更新任务状态、进度、负责人及优先级。
+- 维护任务标签、备注及交付物。
+- 查询项目进度、分析任务完成情况及项目风险。
 
-1. Locate `project-data.json`.
-2. Read the current document once before editing.
-3. Batch all related JSON changes into as few writes as practical.
-4. Run the bundled validator once per logical batch.
-5. Fix every error and rerun until exit code is `0`.
-6. Report what changed and whether warnings remain.
+### 1.2 数据管理
 
-Project edits are JSON edits plus validation.
-Do not introduce a backend, database, local helper, or another
-project-management app.
+- 通过直接编辑 `project-data.json` 维护项目数据。
+- 保持项目数据结构及任务关联关系的完整性。
+- 使用内置校验器验证项目数据。
 
-## Skill files
+### 1.3 应用运行
 
-`<skill-dir>` means the directory containing this `SKILL.md`.
+支持两种运行模式。
+
+| 运行模式    | 说明                               |
+| ----------- | ---------------------------------- |
+| File Mode   | 用户直接打开本地 HTML 文件         |
+| Server Mode | 通过内置 HTTP 服务访问项目管理界面 |
+
+两种模式共用同一套项目文件。
+
+### 1.4 核心原则
+
+- `project-data.json` 是项目数据的唯一事实来源。
+- `project-manager.html` 是供用户使用的可视化管理界面。
+- Agent 直接维护 JSON 数据，无需操作可视化界面。
+- 项目数据的正确性通过内置校验器验证。
+- 项目数据编辑、查询及校验均可独立于运行模式执行。
+
+---
+
+## 2. 文件结构与操作权限
+
+### 2.1 Skill 目录
+
+`<skill-dir>` 表示当前 `SKILL.md` 所在目录。
 
 ```text
 <skill-dir>/
-├── assets/project-manager.html
-├── scripts/init-project.mjs
-├── scripts/serve-project.mjs
-├── scripts/validate-project.mjs
-├── references/data-model.md
-└── examples/minimal-project.json
+├── SKILL.md
+├── assets/
+│   └── project-manager.html
+├── scripts/
+│   ├── init-project.mjs
+│   ├── validate-project.mjs
+│   └── serve-project.mjs
+├── references/
+│   └── data-model.md
+└── examples/
+    └── minimal-project.json
 ```
 
-Read `references/data-model.md` before non-trivial edits: new fields, hierarchy,
-dependencies, migrations, or anything you are unsure about. For a simple
-progress or assignee update, the rules below are sufficient.
+| 文件                            | 用途             | Agent 权限     |
+| ------------------------------- | ---------------- | -------------- |
+| `assets/project-manager.html`   | 离线应用模板     | 禁止检查和修改 |
+| `scripts/init-project.mjs`      | 初始化工作区     | 仅执行         |
+| `scripts/validate-project.mjs`  | 校验项目数据     | 仅执行         |
+| `scripts/serve-project.mjs`     | 启动 HTTP 服务   | 按需执行       |
+| `references/data-model.md`      | 完整数据模型说明 | 按需读取       |
+| `examples/minimal-project.json` | 最小合法项目示例 | 按需读取       |
 
-Never open, read, grep, diff, hash, or inspect `assets/project-manager.html` in
-any way; it is an opaque 2.5 MB template. Do not run `cat`, `head`, `tail`,
-`sed`, `rg`, `wc`, `strings`, or `file` on it. Never extract, evaluate, or
-rewrite its inline JavaScript.
+### 2.2 项目目录
 
-## Create a workspace
+`<project-dir>` 表示用户指定的项目目录。
 
-### In the current project folder
+初始化后，项目目录包含以下两个文件。
 
-To initialize Mini Project Manager in the folder the user is already working
-in, run the initializer with `.` as the destination:
+```text
+<project-dir>/
+├── project-data.json
+└── project-manager.html
+```
+
+| 文件                   | 用途               | Agent 权限         |
+| ---------------------- | ------------------ | ------------------ |
+| `project-data.json`    | 项目数据存储       | 可读取、可修改     |
+| `project-manager.html` | 项目可视化管理界面 | 仅由初始化脚本生成 |
+
+项目目录可以同时包含用户的其他业务文件。
+
+不得扫描、移动、修改或删除与本技能无关的业务文件。
+
+### 2.3 文件操作限制
+
+严格遵守以下约束。
+
+- 初始化工作区时，使用内置初始化脚本生成项目文件。
+- 日常项目维护时，唯一允许直接写入的文件是 `project-data.json`。
+- 除本文件外，仅允许读取项目数据及指定的参考文档和示例文件。
+- 内置脚本仅用于执行，不读取、搜索、分析或修改其源码。
+- 不创建 README、LICENSE、NOTICE、辅助脚本或其他额外文件。
+- 不引入额外的数据库、后端程序、第三方项目管理应用或本地辅助工具。
+- 不执行 npm、build、test、dev 等开发和构建命令。
+
+### 2.4 HTML 操作限制
+
+`project-manager.html` 是已封装完成的独立应用模板，体积约 2.5 MB。
+
+将其视为不透明的应用文件。
+
+- 禁止读取 HTML 文件内容。
+- 禁止对 HTML 文件进行搜索、比较、哈希计算或内容分析。
+- 禁止提取、执行或修改其中的 JavaScript。
+- 禁止使用浏览器或浏览器自动化工具操作页面。
+- 禁止截图、页面预览及视觉检查。
+- 禁止通过页面进行项目数据校验。
+
+上述限制同时适用于 Skill 模板和项目目录中的 HTML 文件。
+
+初始化脚本及内置服务脚本对 HTML 的正常处理不受影响。
+
+---
+
+## 3. 执行流程
+
+### 3.1 识别用户意图
+
+根据用户需求选择对应的操作流程。
+
+| 用户需求         | 执行流程                              |
+| ---------------- | ------------------------------------- |
+| 创建新项目       | 初始化工作区 → 编写项目数据 → 校验    |
+| 制定项目计划     | 定位或初始化项目 → 编写计划 → 校验    |
+| 拆解任务         | 读取数据 → 组织任务层级 → 写入 → 校验 |
+| 更新任务         | 读取数据 → 批量修改 → 校验            |
+| 删除任务         | 读取数据 → 清理关联关系 → 写入 → 校验 |
+| 查询项目情况     | 读取数据 → 分析 → 回复                |
+| 检查数据正确性   | 执行校验器 → 报告结果                 |
+| 打开本地项目文件 | 提供 HTML 文件位置                    |
+| 启动项目管理服务 | 执行服务脚本 → 返回访问地址           |
+| 停止项目管理服务 | 停止对应的服务进程                    |
+
+当用户同时提出多个需求时，将相关操作合并执行。
+
+### 3.2 定位项目
+
+首先确定目标项目目录及 `project-data.json` 是否存在。
+
+- 已存在时，直接使用现有项目数据。
+- 不存在且用户需要创建项目时，执行初始化流程。
+- 不存在且用户需要操作已有项目时，确认正确的项目目录。
+- 存在多个候选项目且无法确定目标时，向用户确认。
+
+不得因更新已有项目而重复初始化工作区。
+
+### 3.3 标准编辑流程
+
+所有项目数据修改统一遵循以下流程。
+
+1. 定位目标 `project-data.json`。
+2. 编辑前完整读取一次现有项目数据。
+3. 根据需要查阅数据模型参考文档。
+4. 分析用户需求及受影响的任务、字段和关联关系。
+5. 合并相关修改，尽量一次写入。
+6. 更新文档元数据。
+7. 执行内置校验器。
+8. 修复错误并重新校验，直到退出码为 `0`。
+9. 向用户反馈变更及校验结果。
+
+每个逻辑批次只需执行一次初始校验。
+
+避免针对每个任务或每个字段重复读取、写入和校验。
+
+### 3.4 只读操作流程
+
+当用户仅要求查询、分析或总结项目情况时：
+
+1. 读取目标项目数据。
+2. 根据实际数据进行分析。
+3. 向用户返回结果。
+
+只读操作无需修改项目数据、更新版本号或启动服务。
+
+### 3.5 参考文档加载
+
+简单操作可直接使用本文件中的规则。
+
+- 更新任务进度。
+- 更新任务状态。
+- 修改负责人。
+- 修改任务名称。
+- 修改优先级。
+- 查询项目情况。
+
+涉及以下操作时，先阅读 `references/data-model.md`。
+
+- 创建复杂项目计划。
+- 新增或使用不熟悉的字段。
+- 调整任务层级。
+- 创建或修改依赖关系。
+- 进行数据迁移。
+- 处理复杂的数据结构。
+- 对字段含义或数据约束存在疑问。
+
+需要最小合法项目示例时，读取 `examples/minimal-project.json`。
+
+---
+
+## 4. 内置命令
+
+本技能通过三个内置 Node.js 脚本执行项目管理操作。
+
+### 4.1 初始化项目
 
 ```bash
-cd <project-dir>
-node <skill-dir>/scripts/init-project.mjs . --title "Project Name"
+node "<skill-dir>/scripts/init-project.mjs" "<project-dir>" --title "项目名称"
 ```
 
-This adds `project-manager.html` and `project-data.json` to the current folder.
-It does not scan, move, or modify other project files.
-
-If `project-data.json` already exists, do not run the initializer again. Read
-and edit the existing file instead.
-
-### In a new folder
-
-To create a separate project folder:
+### 4.2 校验项目
 
 ```bash
-node <skill-dir>/scripts/init-project.mjs <project-dir> --title "Project Name"
+node "<skill-dir>/scripts/validate-project.mjs" "<project-dir>/project-data.json"
 ```
 
-Either form creates:
+### 4.3 启动项目服务
+
+```bash
+node "<skill-dir>/scripts/serve-project.mjs" "<project-dir>"
+```
+
+### 4.4 路径说明
+
+执行命令前，将路径占位符替换为实际路径。
+
+| 占位符          | 含义           |
+| --------------- | -------------- |
+| `<skill-dir>`   | Skill 所在目录 |
+| `<project-dir>` | 目标项目目录   |
+| `.`             | 当前工作目录   |
+
+使用包含空格或特殊字符的路径时，保留路径引号。
+
+优先使用内置脚本完成对应操作。
+
+---
+
+## 5. 项目工作区初始化
+
+### 5.1 在当前目录创建
+
+当用户希望在当前项目目录中启用 Mini Project Manager 时，
+在该目录下执行：
+
+```bash
+node "<skill-dir>/scripts/init-project.mjs" . --title "项目名称"
+```
+
+初始化脚本会在当前目录生成项目文件，不扫描、移动或修改其他业务文件。
+
+### 5.2 在新目录创建
+
+当用户希望创建独立项目目录时，执行：
+
+```bash
+node "<skill-dir>/scripts/init-project.mjs" "<project-dir>" --title "项目名称"
+```
+
+### 5.3 初始化结果
+
+以上两种方式均生成以下文件。
+
+```text
+<project-dir>/
+├── project-data.json
+└── project-manager.html
+```
+
+初始化完成后：
+
+1. 读取生成的 `project-data.json`。
+2. 根据用户需求完善项目信息及任务计划。
+3. 执行项目数据校验。
+4. 向用户提供项目保存位置及使用方式。
+
+### 5.4 已有项目处理
+
+如果目标目录中已经存在 `project-data.json`，直接读取和编辑现有数据。
+
+仅当用户明确要求覆盖已有工作区时，才允许使用 `--force`。
+
+```bash
+node "<skill-dir>/scripts/init-project.mjs" "<project-dir>" --title "项目名称" --force
+```
+
+---
+
+## 6. 应用运行模式
+
+Mini Project Manager 支持 File Mode 和 Server Mode 两种运行方式。
+
+两种模式共用项目目录中的 HTML 应用和 JSON 数据文件，
+无需重复初始化项目或维护多套项目数据。
+
+### 6.1 模式对比
+
+| 对比项       | File Mode              | Server Mode            |
+| ------------ | ---------------------- | ---------------------- |
+| 运行方式     | 直接打开 HTML          | 启动本地 HTTP 服务     |
+| 访问协议     | `file://`              | `http://`              |
+| 用户运行环境 | 浏览器                 | Node.js + 浏览器       |
+| 常驻服务进程 | 不需要                 | 需要                   |
+| 项目界面     | `project-manager.html` | `project-manager.html` |
+| 项目数据     | `project-data.json`    | `project-data.json`    |
+
+### 6.2 File Mode — 文件模式
+
+用户直接打开项目目录下的 HTML 文件，使用本地项目管理应用。
 
 ```text
 <project-dir>/project-manager.html
-<project-dir>/project-data.json
 ```
 
-Use `--force` only when the user explicitly asks to overwrite an existing
-workspace.
+适用场景：
 
-Do not read or grep `init-project.mjs` or `validate-project.mjs`; run them.
+- 用户希望直接打开项目管理界面。
+- 用户希望以本地文件方式使用项目。
+- 用户不需要启动 Web 服务。
 
-## Edit protocol
+操作流程：
 
-`project-data.json` is the only source of truth.
+1. 确认目标工作区。
+2. 向用户提供 `project-manager.html` 的文件位置。
+3. 告知用户可直接双击 HTML 文件打开应用。
 
-- Preserve existing task IDs; they are referenced by `parentId` and `dependsOn`.
-- Increment `revision` by 1 for each manual edit.
-- Set `updatedAt` to the current ISO timestamp.
-- Keep unknown fields unless the user asks to remove them.
-- Use `extensions` for experimental document-level data.
-- Validate after each logical batch of edits, ideally once at the end of the
-  requested changes. Do not validate after every individual field.
+此模式无需启动任何服务进程。
 
-### Required document shape
+### 6.3 Server Mode — 服务模式
+
+通过内置 `serve-project.mjs` 启动本地 HTTP 服务，
+以 Web 应用的方式提供项目管理界面。
+
+适用场景：
+
+- 用户要求启动项目管理服务。
+- 用户要求使用 Server 模式。
+- 用户希望通过 HTTP 访问项目管理应用。
+- 用户需要本地 Web 访问地址。
+
+#### 启动指定目录的服务
+
+```bash
+node "<skill-dir>/scripts/serve-project.mjs" "<project-dir>"
+```
+
+#### 启动当前目录的服务
+
+在目标项目目录下执行：
+
+```bash
+node "<skill-dir>/scripts/serve-project.mjs" .
+```
+
+#### 启动流程
+
+1. 确认目标项目目录或项目集合目录。
+2. 执行内置服务脚本。
+3. 等待服务启动成功。
+4. 获取脚本输出的实际访问地址。
+5. 保持服务进程运行。
+6. 将访问地址提供给用户。
+
+访问地址示例：
+
+```text
+http://localhost:<port>
+```
+
+实际地址和端口以脚本输出为准，不猜测或硬编码端口。
+
+#### 项目访问
+
+根据服务目录中的项目数量，应用提供不同的访问入口。
+
+- 单个项目时，直接进入项目甘特图。
+- 多个项目时，显示项目列表，由用户选择目标项目。
+
+#### 服务管理
+
+- 仅在用户明确要求时启动服务。
+- 使用内置 `serve-project.mjs` 提供 HTTP 服务。
+- 不使用其他 HTTP Server 替代内置服务。
+- 服务启动后保留对应的进程或会话信息。
+- 用户要求停止服务时，终止对应的服务进程。
+- 不影响其他项目或无关的 Node.js 进程。
+- 不自行打开服务地址或启动浏览器。
+
+如果当前执行环境无法保持后台服务进程，向用户说明运行限制，
+并提供可在本地终端执行的完整启动命令。
+
+如果服务启动失败，报告实际错误及原因。
+不得将未成功启动的服务报告为运行中。
+
+### 6.4 运行模式选择
+
+根据用户表达选择运行方式。
+
+| 用户表达             | 操作                    |
+| -------------------- | ----------------------- |
+| 帮我创建一个项目     | 初始化工作区            |
+| 帮我制定项目计划     | 编写项目数据            |
+| 更新项目进度         | 修改项目数据            |
+| 查看项目进度         | 读取并分析数据          |
+| 怎么打开项目管理界面 | 提供 File Mode 使用方式 |
+| 使用文件模式打开     | 提供 HTML 文件位置      |
+| 启动 Server 模式     | 启动 HTTP 服务          |
+| 启动项目管理服务     | 启动 HTTP 服务          |
+| 给我一个本地访问地址 | 启动 HTTP 服务          |
+| 停止项目管理服务     | 停止对应服务进程        |
+
+用户仅要求创建、修改、查询及校验项目时，无需自动启动服务。
+
+---
+
+## 7. 项目数据模型
+
+### 7.1 基本数据结构
+
+`project-data.json` 的最小数据结构如下。
 
 ```json
 {
@@ -127,61 +451,259 @@ Do not read or grep `init-project.mjs` or `validate-project.mjs`; run them.
   "updatedAt": "2026-01-01T09:00:00.000Z",
   "project": {
     "id": "proj-example",
-    "title": "Example Project",
+    "title": "示例项目",
     "timezone": "Asia/Shanghai"
   },
   "tasks": []
 }
 ```
 
-### Task rules
+### 7.2 文档字段
 
-- `id` is stable and unique; do not use `"0"` (reserved by the Gantt renderer).
-- `key` is optional but unique when present.
-- `parentId: null` means a root task.
-- `order` controls ordering only among siblings; use gaps such as `10, 20, 30`.
-- `type` is `task`, `summary`, or `milestone`.
-- `status` is `todo`, `doing`, `blocked`, or `done`.
-- `progress` is an integer from `0` to `100`.
-- `start` and `end` are `YYYY-MM-DD`; `end` includes that day.
-- `durationDays` is natural days and must be at least `1`.
-- A `task` needs `start`, plus `end` or `durationDays`.
-- A `milestone` has `start === end` and `durationDays: 1`. `end` may be omitted
-  and is derived from `start`.
-- A `summary` gets dates and progress from its children. The JSON still needs
-  the required `progress` field; set a placeholder such as `0` and let the
-  app recompute on open. Do not hand-calculate summary dates.
-- `dependsOn` references earlier task IDs and uses `FS`, `SS`, `FF`, or `SF`.
-- `lagUnit` is `calendar` or `working`.
-- `assignee` is at most 80 characters.
-- `artifact` is optional: `{ "url": "...", "note": "..." }`. The URL can be
-  an online document, `file://` local file, relative path, or Windows local
-  path. The note is optional and limited to 240 characters.
-- `priority` is optional and is one of `P0`, `P1`, `P2`, or `P3`.
+| 字段            | 说明         | 维护规则                   |
+| --------------- | ------------ | -------------------------- |
+| `schemaVersion` | 数据模型版本 | 保持现有版本，除非执行迁移 |
+| `revision`      | 数据修订版本 | 每次手动编辑递增 1         |
+| `updatedAt`     | 最后更新时间 | 使用当前 ISO 8601 时间戳   |
+| `project`       | 项目基本信息 | 按项目实际情况维护         |
+| `tasks`         | 项目任务集合 | 保存全部项目任务           |
+| `extensions`    | 文档扩展数据 | 用于实验性扩展字段         |
 
-If deleting a task manually, also delete all descendants and every dependency
-entry that references any removed ID. The app UI does this automatically;
-manual JSON edits do not.
+### 7.3 数据维护原则
 
-## Common edits
+- 保留已有项目及任务的稳定标识。
+- 保留未知字段，除非用户明确要求删除。
+- 保留与本次需求无关的数据。
+- 每次手动编辑时同步维护 `revision` 和 `updatedAt`。
+- 同一批次修改多个任务时，统一维护文档元数据。
+- 仅查询或执行独立校验时，不修改文档元数据。
 
-### Add a task
+---
 
-1. Choose a new stable ID.
-2. Choose the correct `parentId`.
-3. Choose an `order` after the existing siblings.
-4. Add dates, status, progress, assignee, tags, artifact, and `dependsOn` as needed.
-5. Validate.
+## 8. 任务数据规范
 
-Minimal example:
+### 8.1 基础字段
+
+| 字段           | 说明         | 约束                               |
+| -------------- | ------------ | ---------------------------------- |
+| `id`           | 任务唯一标识 | 唯一、稳定，禁止使用 `"0"`         |
+| `key`          | 任务编号     | 可选，存在时必须唯一               |
+| `title`        | 任务名称     | 描述任务内容                       |
+| `type`         | 任务类型     | `task`、`summary`、`milestone`     |
+| `parentId`     | 父任务 ID    | 根任务使用 `null`                  |
+| `order`        | 同级排序     | 推荐使用 10、20、30                |
+| `status`       | 任务状态     | `todo`、`doing`、`blocked`、`done` |
+| `progress`     | 完成进度     | 0～100 的整数                      |
+| `priority`     | 优先级       | 可选，P0～P3                       |
+| `assignee`     | 负责人       | 最多 80 个字符                     |
+| `start`        | 开始日期     | `YYYY-MM-DD`                       |
+| `end`          | 结束日期     | `YYYY-MM-DD`，包含当天             |
+| `durationDays` | 工期         | 按自然日计算，至少 1 天            |
+| `dependsOn`    | 前置依赖     | 引用前置任务 ID                    |
+| `tags`         | 标签         | 按完整数据模型维护                 |
+| `notes`        | 备注         | 按完整数据模型维护                 |
+| `artifact`     | 交付物       | 可选，包含地址及说明               |
+
+任务 ID `"0"` 为甘特图渲染器保留值。
+
+### 8.2 任务类型
+
+#### task — 普通任务
+
+用于表示具体可执行的工作。
+
+- 必须提供 `start`。
+- 必须提供 `end` 或 `durationDays`。
+- 进度达到 100% 时，同步设置 `status` 为 `done`。
+
+#### summary — 汇总任务
+
+用于组织项目阶段、工作包、功能模块及子任务。
+
+- 日期由子任务自动汇总。
+- 进度由子任务自动计算。
+- 不手动计算或维护汇总日期。
+- JSON 中仍需保留 `progress` 字段。
+- 可使用 `0` 作为汇总进度占位值。
+
+应用打开项目后会自动重新计算汇总数据。
+
+#### milestone — 里程碑
+
+用于表示关键节点、评审日期或交付日期。
+
+- `start` 与 `end` 相同。
+- `end` 可以省略，由 `start` 推导。
+- `durationDays` 固定为 `1`。
+- 进度达到 100% 时，同步设置 `status` 为 `done`。
+
+### 8.3 任务状态
+
+| 状态      | 含义   |
+| --------- | ------ |
+| `todo`    | 待开始 |
+| `doing`   | 进行中 |
+| `blocked` | 已阻塞 |
+| `done`    | 已完成 |
+
+`progress` 必须为 0～100 的整数。
+
+修改非汇总任务进度时，保持任务状态与实际完成情况一致。
+
+### 8.4 任务层级与排序
+
+- 使用 `parentId` 建立任务层级。
+- 根任务的 `parentId` 为 `null`。
+- 子任务的 `parentId` 指向父任务 ID。
+- 使用 `order` 控制同级任务顺序。
+- `order` 仅在同一个父任务下生效。
+- 推荐使用 `10、20、30` 等间隔值，方便后续插入任务。
+
+### 8.5 日期与工期
+
+日期统一使用 `YYYY-MM-DD` 格式。
+
+工期按自然日计算，开始日期和结束日期均计入工期。
+
+```json
+{
+  "start": "2026-01-13",
+  "end": "2026-01-20",
+  "durationDays": 8
+}
+```
+
+当同时提供开始日期、结束日期和工期时，三者应保持一致。
+
+### 8.6 前置依赖
+
+依赖关系保存在后置任务的 `dependsOn` 数组中。
+
+```json
+{
+  "dependsOn": [
+    {
+      "taskId": "task-design",
+      "type": "FS",
+      "lagDays": 0,
+      "lagUnit": "calendar"
+    }
+  ]
+}
+```
+
+支持以下依赖类型。
+
+| 类型 | 英文             | 含义       |
+| ---- | ---------------- | ---------- |
+| `FS` | Finish to Start  | 完成后开始 |
+| `SS` | Start to Start   | 开始后开始 |
+| `FF` | Finish to Finish | 完成后完成 |
+| `SF` | Start to Finish  | 开始后完成 |
+
+`lagUnit` 支持以下取值。
+
+| 取值       | 含义   |
+| ---------- | ------ |
+| `calendar` | 自然日 |
+| `working`  | 工作日 |
+
+依赖关系必须满足以下约束。
+
+- 引用有效的前置任务 ID。
+- 禁止任务依赖自身。
+- 禁止重复的 `taskId + type` 组合。
+- 禁止形成循环依赖。
+
+### 8.7 交付物
+
+使用任务的 `artifact` 字段管理交付物。
+
+```json
+{
+  "artifact": {
+    "url": "https://docs.example.com/spec",
+    "note": "最终设计说明书"
+  }
+}
+```
+
+| 字段   | 说明                      |
+| ------ | ------------------------- |
+| `url`  | 交付物地址                |
+| `note` | 可选说明，最多 240 个字符 |
+
+支持以下地址形式。
+
+```text
+https://docs.example.com/spec
+file:///Users/me/Documents/spec.pdf
+./artifacts/spec.pdf
+C:\Users\me\Documents\spec.pdf
+```
+
+Windows 本地路径写入 JSON 时，注意反斜杠转义。
+
+```json
+{
+  "artifact": {
+    "url": "C:\\Users\\me\\Documents\\spec.pdf",
+    "note": "设计文档"
+  }
+}
+```
+
+交付物维护规则：
+
+- 交付物链接统一存放在 `artifact` 字段。
+- 不使用 `tags` 或 `notes` 代替交付物字段。
+- 删除交付物时，移除整个 `artifact` 属性。
+
+应用会在任务列表及已完成的看板卡片中显示交付物快捷链接。
+
+---
+
+## 9. 常见项目操作
+
+所有涉及数据修改的操作均遵循第 3 节的标准编辑流程。
+
+### 9.1 制定项目计划
+
+根据用户提供的项目目标、范围和约束组织项目计划。
+
+建议按照以下顺序进行。
+
+1. 明确项目目标及主要交付成果。
+2. 根据项目范围划分工作阶段。
+3. 使用汇总任务组织项目阶段及工作包。
+4. 将工作包拆解为可执行的普通任务。
+5. 使用里程碑标记关键评审和交付节点。
+6. 根据实际业务关系设置前置依赖。
+7. 安排开始日期、结束日期及工期。
+8. 按需设置负责人、优先级和交付物。
+
+优先使用用户已经提供的信息。
+
+对于用户未明确指定的排期、工期或负责人，
+区分建议方案和已确认信息，避免将推测描述为既定事实。
+
+### 9.2 新增任务
+
+1. 生成唯一且稳定的任务 ID。
+2. 确定任务类型。
+3. 确定父任务及同级排序。
+4. 填写任务名称、日期、状态及进度。
+5. 按需补充其他字段和依赖关系。
+
+普通任务示例：
 
 ```json
 {
   "id": "task-plan",
-  "title": "Plan",
+  "title": "制定项目计划",
   "type": "task",
-  "parentId": "task-root",
-  "order": 30,
+  "parentId": null,
+  "order": 10,
   "status": "todo",
   "progress": 0,
   "start": "2026-01-13",
@@ -191,101 +713,232 @@ Minimal example:
 }
 ```
 
-### Update a task
+### 9.3 更新任务
 
-Find the task by `id` and change only the requested fields. Do not change its
-`id`. When a non-summary task reaches `100`, set `status: "done"` as well.
+1. 根据任务 ID 定位目标任务。
+2. 修改用户要求的字段。
+3. 保留原有任务 ID 和无关字段。
+4. 同步维护受影响的关联字段。
 
-### Add or update an artifact
-
-`artifact` is a first-class optional task field. Do not put the URL in `tags`
-or `notes`.
-
-```json
-{
-  "artifact": {
-    "url": "https://1drv.ms/example-design-spec",
-    "note": "Final design specification"
-  }
-}
-```
-
-Supported URL examples:
-
-```text
-https://docs.example.com/spec
-file:///Users/me/Documents/spec.pdf
-./artifacts/spec.pdf
-C:\Users\me\Documents\spec.pdf
-```
-
-`note` is optional and limited to 240 characters. To remove an artifact,
-delete the whole `artifact` property. The task list and completed Kanban cards
-render the artifact as a quick link.
-
-### Delete a task
-
-Collect the task, all descendants, and all dependency references to those IDs.
-Remove all of them in one edit, then validate.
-
-### Add or remove a dependency
-
-The dependency lives on the dependent task:
+普通任务完成时的字段更新示例：
 
 ```json
 {
-  "taskId": "predecessor-id",
-  "type": "FS",
-  "lagDays": 0,
-  "lagUnit": "calendar"
+  "progress": 100,
+  "status": "done"
 }
 ```
 
-Do not create self-dependencies, duplicate `taskId + type` pairs, or cycles.
+### 9.4 删除任务
 
-### Reorder siblings
+手动删除任务时，必须同步清理全部关联关系。
 
-Change only the `order` values of tasks that share the same `parentId`. Reuse
-gaps of 10 so later inserts do not require renumbering everything.
+1. 收集目标任务 ID。
+2. 递归收集全部后代任务 ID。
+3. 删除目标任务及其全部后代任务。
+4. 清理其他任务中引用这些 ID 的依赖项。
+5. 在同一逻辑批次内完成上述修改。
 
-## Validate
+避免产生孤立任务或失效依赖。
 
-Always run:
+### 9.5 调整任务顺序
+
+- 确认需要调整的同级任务。
+- 仅修改相关任务的 `order`。
+- 优先利用已有排序间隔。
+- 保持其他层级及无关任务不变。
+
+### 9.6 调整任务层级
+
+- 确认目标任务及新的父任务。
+- 修改目标任务的 `parentId`。
+- 根据新的同级任务设置 `order`。
+- 保留目标任务及其后代的稳定 ID。
+- 避免形成循环父子关系。
+
+### 9.7 管理任务依赖
+
+- 确认前置任务及后置任务。
+- 在后置任务的 `dependsOn` 中新增、修改或删除依赖项。
+- 检查自依赖、重复依赖及循环依赖。
+
+### 9.8 管理交付物
+
+- 新增交付物时，添加 `artifact` 属性。
+- 更新交付物时，修改 `artifact.url` 或 `artifact.note`。
+- 删除交付物时，移除整个 `artifact` 属性。
+
+### 9.9 查询与分析项目
+
+根据用户需求，可以分析以下项目数据。
+
+- 项目任务完成情况。
+- 各阶段任务进度。
+- 已完成、进行中、待开始及阻塞任务。
+- 逾期任务及即将到期的任务。
+- 即将到来的里程碑。
+- 各负责人任务分布。
+- 任务依赖及潜在阻塞关系。
+- 项目交付物情况。
+
+分析时注意以下事项。
+
+- 按项目时区判断任务日期及逾期情况。
+- 区分普通任务、汇总任务及里程碑。
+- 避免重复统计父任务和子任务。
+- 不将汇总任务的占位进度直接当作实际进度。
+- 涉及进度汇总时，遵循数据模型定义或明确说明统计口径。
+- 根据实际数据区分已发生的问题和潜在风险。
+
+---
+
+## 10. 项目数据校验
+
+### 10.1 执行校验
+
+每个逻辑批次的项目数据修改完成后，必须执行内置校验器。
 
 ```bash
-node <skill-dir>/scripts/validate-project.mjs <project-dir>/project-data.json
+node "<skill-dir>/scripts/validate-project.mjs" "<project-dir>/project-data.json"
 ```
 
-Use `--json` when another tool or script needs machine-readable output.
-
-- Exit code `0`: valid.
-- Exit code `1`: errors must be fixed.
-- Errors block the edit.
-- Warnings describe values the app will normalize; they do not block saving.
-- Typical warnings: summary date fields, `durationDays` that does not match the
-  inclusive date range, or a milestone `durationDays` other than 1.
-
-The validator normalizes in memory and does not rewrite the JSON file. The app
-recomputes summaries when it opens the document.
-
-`validate-project.mjs` is a standalone validator for the same validation
-pipeline used by the app. Do not edit it.
-Do not read or grep the validator; run it.
-
-## Human preview
-
-If the user asks to start the local viewer, run:
+需要机器可读的校验结果时，使用 `--json`。
 
 ```bash
-node <skill-dir>/scripts/serve-project.mjs <project-dir>
+node "<skill-dir>/scripts/validate-project.mjs" "<project-dir>/project-data.json" --json
 ```
 
-Give the user the printed URL. If the folder has one project, the page opens
-Gantt directly; if it has several, the user chooses from the project list.
-Do not open the URL, launch a browser, take screenshots, or inspect
-`project-manager.html`.
+### 10.2 校验结果
 
-## References
+| 校验结果   | 含义         | 处理方式         |
+| ---------- | ------------ | ---------------- |
+| 退出码 `0` | 数据有效     | 可以完成交付     |
+| 退出码 `1` | 数据存在错误 | 修复后重新校验   |
+| Error      | 阻断性错误   | 必须修复         |
+| Warning    | 非阻断性警告 | 检查并向用户说明 |
 
-- `references/data-model.md`: full field guide and examples
-- `examples/minimal-project.json`: valid empty project
+常见警告包括：
+
+- 汇总任务包含手动设置的日期。
+- 工期与开始日期、结束日期范围不一致。
+- 里程碑的 `durationDays` 不等于 `1`。
+
+### 10.3 校验器行为
+
+内置校验器与应用使用相同的数据校验逻辑。
+
+校验器仅在内存中执行数据规范化，不会自动改写 JSON 文件。
+
+如果需要将规范化结果持久化，应手动修改 JSON 并重新校验。
+
+### 10.4 错误处理
+
+校验失败时：
+
+1. 读取校验器输出。
+2. 定位错误字段及相关任务。
+3. 修复数据错误。
+4. 重新执行校验。
+5. 重复上述过程，直到退出码为 `0`。
+
+如果由于运行环境、文件权限或缺少必要信息等原因无法完成校验，
+向用户说明具体原因及当前数据状态。
+
+用户仅要求检查数据时，报告发现的问题，
+未经要求不主动修改项目数据。
+
+### 10.5 完成标准
+
+项目数据修改必须满足以下条件。
+
+- 用户要求的变更已完成。
+- 项目数据已正确写入。
+- 文档版本及更新时间已维护。
+- 内置校验器退出码为 `0`。
+- 剩余警告已向用户说明。
+
+未通过校验时，不得将项目数据报告为修改成功。
+
+---
+
+## 11. 结果反馈
+
+根据操作类型提供简洁、准确的执行结果。
+
+无需向用户展示完整 JSON、内部执行过程或全部校验日志，
+除非用户明确要求。
+
+### 11.1 创建项目
+
+说明项目名称、保存位置、项目概况及校验结果。
+
+示例：
+
+> 已创建「产品研发项目」。
+>
+> - 项目阶段：4 个
+> - 普通任务：18 个
+> - 里程碑：3 个
+> - 项目数据：校验通过，无警告
+>
+> 项目文件保存在指定目录中。
+> 可直接打开 `project-manager.html` 使用文件模式，
+> 也可以启动本地 Web 服务进行访问。
+
+### 11.2 更新项目
+
+说明实际变更及校验结果。
+
+示例：
+
+> 已更新项目计划。
+>
+> - 完成「需求分析」任务。
+> - 将「系统设计」进度更新至 60%。
+> - 新增「设计评审」里程碑。
+>
+> 数据校验通过，无警告。
+
+### 11.3 启动服务
+
+返回服务运行状态、项目目录及实际访问地址。
+
+示例：
+
+> Mini Project Manager 服务已启动。
+>
+> - 运行模式：Server Mode
+> - 项目目录：`<project-dir>`
+> - 访问地址：`<实际服务地址>`
+>
+> 可通过浏览器访问以上地址。
+
+### 11.4 停止服务
+
+确认对应服务进程已停止，并向用户反馈停止结果。
+
+### 11.5 查询项目
+
+根据用户问题提供分析结果。
+
+优先展示关键进度、重要里程碑、阻塞问题、逾期任务及必要建议。
+
+### 11.6 校验项目
+
+说明以下信息。
+
+- 校验是否通过。
+- 错误数量及具体问题。
+- 警告数量及影响。
+- 已修复的问题或待处理事项。
+
+---
+
+## 12. 参考资料
+
+| 文件                            | 内容                                   |
+| ------------------------------- | -------------------------------------- |
+| `references/data-model.md`      | 完整字段定义、数据约束、关联规则及示例 |
+| `examples/minimal-project.json` | 最小合法项目数据示例                   |
+
+复杂数据操作及本文件未覆盖的字段，优先查阅数据模型参考文档。
