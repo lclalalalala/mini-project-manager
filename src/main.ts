@@ -1,4 +1,4 @@
-import type { DependencyType, FileState, Filters, TaskStatus, ViewId } from "./types";
+import type { DependencyType, FileState, Filters, ProjectDocument, TaskStatus, ViewId } from "./types";
 import { DEPENDENCY_LABELS } from "./types";
 import { collectTags, createFilters } from "./filters";
 import { createEmptyDocument, toStoredDocument } from "./model/schema";
@@ -38,9 +38,29 @@ const PREF_THEME = "mpm-theme";
 const PREF_PALETTE = "mpm-palette";
 
 type PaletteId = "ocean" | "forest" | "sunset";
+type AppMode = "local" | "server";
+
+interface ServerProjectSummary {
+  file: string;
+  title: string;
+  revision: number;
+  updatedAt: string | null;
+}
+
+interface ServerProjectResponse {
+  file?: string;
+  document?: ProjectDocument;
+  revision?: number;
+  hash?: string;
+  error?: string;
+  currentRevision?: number;
+}
 
 let store: ProjectStore | null = null;
 let fileHandle: FileSystemFileHandle | null = null;
+let appMode: AppMode = "local";
+let serverFile: string | null = null;
+let serverProjects: ServerProjectSummary[] = [];
 let fileName = "";
 let permission: FileState["permission"] = "none";
 let dirty = false;
@@ -69,6 +89,11 @@ async function boot(): Promise<void> {
   initTheme();
   initPalette();
   setView(currentView, false);
+  appMode = await detectMode();
+  if (appMode === "server") {
+    await bootServerMode();
+    return;
+  }
   await restoreLastFile();
 }
 
@@ -81,6 +106,11 @@ function bindEvents(): void {
   byId("welcome-demo").addEventListener("click", () => void loadDemo());
   byId("banner-open-button").addEventListener("click", () => void openProject());
   byId("reconnect-button").addEventListener("click", () => void reconnectHandle());
+  byId("server-refresh-button").addEventListener("click", () => void refreshServerProjects());
+  byId("server-project-list").addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLElement>("[data-server-file]");
+    if (button?.dataset.serverFile) void openServerProject(button.dataset.serverFile, true);
+  });
   byId("add-task-button").addEventListener("click", () => openNewTask("todo"));
   byId("clear-filters").addEventListener("click", clearFilters);
   byId("theme-button").addEventListener("click", toggleTheme);
@@ -154,6 +184,125 @@ function bindEvents(): void {
     event.preventDefault();
     event.returnValue = "";
   });
+}
+
+async function detectMode(): Promise<AppMode> {
+  if (location.protocol === "file:") return "local";
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 800);
+  try {
+    const response = await fetch("./api/health", { cache: "no-store", signal: controller.signal });
+    if (!response.ok) return "local";
+    const data = await response.json() as { app?: string; mode?: string; apiVersion?: number };
+    return data.app === "mini-pm" && data.mode === "server" && data.apiVersion === 1
+      ? "server"
+      : "local";
+  } catch {
+    return "local";
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function bootServerMode(): Promise<void> {
+  const projects = await loadServerProjects();
+  if (projects === null) {
+    showServerProjectPicker("无法读取服务端项目列表。");
+    return;
+  }
+  serverProjects = projects;
+  if (projects.length === 1) {
+    await openServerProject(projects[0].file, true);
+    return;
+  }
+  showServerProjectPicker();
+}
+
+async function refreshServerProjects(): Promise<void> {
+  const projects = await loadServerProjects();
+  if (projects === null) {
+    showServerProjectPicker("无法读取服务端项目列表。");
+    return;
+  }
+  serverProjects = projects;
+  showServerProjectPicker();
+}
+
+async function loadServerProjects(): Promise<ServerProjectSummary[] | null> {
+  try {
+    const response = await fetch("./api/projects", { cache: "no-store" });
+    if (!response.ok) return null;
+    const data = await response.json() as { projects?: ServerProjectSummary[] };
+    return Array.isArray(data.projects) ? data.projects : [];
+  } catch {
+    return null;
+  }
+}
+
+function showServerProjectPicker(message = ""): void {
+  byId("welcome").hidden = true;
+  byId("workspace").hidden = true;
+  byId("stats").hidden = true;
+  byId("server-picker").hidden = false;
+  byId("project-title").textContent = "服务模式";
+  documentTitle("选择项目");
+  const list = byId("server-project-list");
+  if (!serverProjects.length) {
+    list.innerHTML = `<div class="welcome-note"><p>${escapeHtml(message || "当前文件夹中没有发现项目 JSON。")}</p></div>`;
+    return;
+  }
+  list.innerHTML = serverProjects.map((project) => `
+    <button class="server-project-item" type="button" data-server-file="${escapeHtml(project.file)}">
+      <span>
+        <strong>${escapeHtml(project.title)}</strong>
+        <span class="server-project-meta">${escapeHtml(project.file)} · revision ${project.revision}</span>
+      </span>
+      <span>进入甘特图 →</span>
+    </button>
+  `).join("");
+}
+
+async function openServerProject(file: string, openGantt: boolean): Promise<void> {
+  if (dirty && !(await confirmDiscard("切换项目"))) return;
+  const openEpoch = documentEpoch;
+  const openStore = store;
+  const openEditRevision = openStore?.editRevision ?? 0;
+  const unchanged = (): boolean =>
+    documentEpoch === openEpoch
+    && store === openStore
+    && (!openStore || openStore.editRevision === openEditRevision);
+  switchInFlight = true;
+  window.clearTimeout(saveTimer);
+  try {
+    const data = await fetchServerProject(file);
+    if (!unchanged()) return;
+    const document = parseProjectText(JSON.stringify(data.document));
+    activateDocument(document, {
+      handle: null,
+      serverFile: file,
+      name: file,
+      dirty: false,
+      permission: "granted",
+      savedAt: new Date().toISOString()
+    });
+    if (openGantt) setView("gantt");
+    showToast(`已打开 ${file}`);
+  } catch (error) {
+    await showError("无法打开服务端项目", error);
+  } finally {
+    switchInFlight = false;
+  }
+}
+
+async function fetchServerProject(
+  file: string
+): Promise<ServerProjectResponse & { document: ProjectDocument }> {
+  const response = await fetch(`./api/project?file=${encodeURIComponent(file)}`, { cache: "no-store" });
+  const data = await response.json().catch(() => null) as ServerProjectResponse | null;
+  if (!response.ok || !data?.document) {
+    throw new Error(data?.error || `无法读取项目（HTTP ${response.status}）`);
+  }
+  return data as ServerProjectResponse & { document: ProjectDocument };
 }
 
 async function restoreLastFile(): Promise<void> {
@@ -265,6 +414,10 @@ async function reconnectHandle(): Promise<void> {
 
 async function openProject(): Promise<void> {
   cancelPendingRestore();
+  if (appMode === "server") {
+    showServerProjectPicker();
+    return;
+  }
   if (dirty && !(await confirmDiscard("打开其他文件"))) return;
   const openEpoch = documentEpoch;
   const openStore = store;
@@ -336,6 +489,10 @@ async function openProject(): Promise<void> {
 
 async function createProject(): Promise<void> {
   cancelPendingRestore();
+  if (appMode === "server") {
+    showToast("服务模式只打开已有项目；新建请使用文件模式", "error");
+    return;
+  }
   if (dirty && !(await confirmDiscard("新建项目"))) return;
   const createEpoch = documentEpoch;
   const createStore = store;
@@ -407,6 +564,10 @@ async function createProject(): Promise<void> {
 
 async function loadDemo(): Promise<void> {
   cancelPendingRestore();
+  if (appMode === "server") {
+    showToast("服务模式只打开已有项目，不支持载入示例", "error");
+    return;
+  }
   const demoEpoch = documentEpoch;
   if (dirty && !(await confirmDiscard("载入示例"))) return;
   if (documentEpoch !== demoEpoch) return;
@@ -425,6 +586,7 @@ function activateDocument(
   projectDocument: Parameters<ProjectStore["replaceDocument"]>[0],
   options: {
     handle: FileSystemFileHandle | null;
+    serverFile?: string | null;
     name: string;
     dirty: boolean;
     permission: FileState["permission"];
@@ -438,6 +600,7 @@ function activateDocument(
   store = new ProjectStore(projectDocument);
   unsubscribeStore = store.subscribe(onDocumentChanged);
   fileHandle = options.handle;
+  serverFile = options.serverFile ?? null;
   fileName = options.name;
   permission = options.permission;
   dirty = options.dirty;
@@ -475,6 +638,7 @@ function renderAll(): void {
     return;
   }
   byId("welcome").hidden = true;
+  byId("server-picker").hidden = true;
   byId("workspace").hidden = false;
   byId("stats").hidden = false;
   const document = store.snapshot;
@@ -654,6 +818,10 @@ function saveProject(allowPrompt: boolean): Promise<void> {
 async function doSave(allowPrompt: boolean): Promise<void> {
   if (!store) return;
   if (reloadInFlight || switchInFlight) return;
+  if (appMode === "server" && serverFile) {
+    await saveServerProject(allowPrompt);
+    return;
+  }
   if (!fileHandle) {
     if (allowPrompt) await saveAs();
     return;
@@ -728,15 +896,94 @@ async function doSave(allowPrompt: boolean): Promise<void> {
   }
 }
 
+async function saveServerProject(allowPrompt: boolean): Promise<void> {
+  if (!store || !serverFile) return;
+  if (saving) return;
+  saving = true;
+  updateStatusBar();
+  const saveStore = store;
+  const file = serverFile;
+  const saveEpoch = documentEpoch;
+  const generation = saveStore.generation;
+
+  try {
+    const expectedRevision = saveStore.snapshot.revision;
+    const snapshot = saveStore.createSaveSnapshot();
+    const response = await fetch(`./api/project?file=${encodeURIComponent(file)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        baseRevision: expectedRevision,
+        document: snapshot
+      })
+    });
+    const data = await response.json().catch(() => null) as ServerProjectResponse | null;
+    if (response.status === 409) {
+      const currentText = data?.document ? JSON.stringify(data.document) : "";
+      const currentRevision = typeof data?.currentRevision === "number"
+        ? data.currentRevision
+        : null;
+      throw new ProjectConflictError(currentText, currentRevision);
+    }
+    if (!response.ok) {
+      throw new Error(data?.error || `服务端保存失败（HTTP ${response.status}）`);
+    }
+    if (store !== saveStore || serverFile !== file || documentEpoch !== saveEpoch) return;
+    if (saveStore.generation !== generation) {
+      saveStore.markSavedRevision(snapshot);
+      dirty = true;
+      savedAt = new Date().toISOString();
+      autoSaveBlocked = false;
+      hideBanner();
+      updateStatusBar();
+      scheduleAutoSave();
+      showToast("保存期间有新的修改，已保留本地修改并排队再次保存");
+      return;
+    }
+    applyingSave = true;
+    try {
+      saveStore.commitSaved(snapshot, generation);
+    } finally {
+      applyingSave = false;
+    }
+    dirty = false;
+    savedAt = new Date().toISOString();
+    autoSaveBlocked = false;
+    hideBanner();
+    if (allowPrompt) showToast(`已保存到 ${file}`);
+  } catch (error) {
+    if (store !== saveStore || serverFile !== file || documentEpoch !== saveEpoch) return;
+    dirty = true;
+    if (error instanceof ProjectConflictError) {
+      autoSaveBlocked = true;
+      await showConflict(error);
+    } else if (!isAbortError(error)) {
+      autoSaveBlocked = true;
+      showToast(`保存失败：${errorMessage(error)}`, "error");
+    }
+  } finally {
+    saving = false;
+    if (dirty && store && serverFile && !autoSaveBlocked) scheduleAutoSave();
+    updateStatusBar();
+  }
+}
+
 function scheduleAutoSave(): void {
   window.clearTimeout(saveTimer);
-  if (!store || !fileHandle || autoSaveBlocked || reloadInFlight || switchInFlight) return;
+  const canSave = appMode === "server" ? serverFile !== null : fileHandle !== null;
+  if (!store || !canSave || autoSaveBlocked || reloadInFlight || switchInFlight) return;
   saveTimer = window.setTimeout(() => {
-    if (!store || !fileHandle || !dirty || autoSaveBlocked) return;
+    if (!store || !dirty || autoSaveBlocked) return;
     if (saving) {
       scheduleAutoSave();
       return;
     }
+    if (appMode === "server") {
+      if (!serverFile) return;
+      void saveProject(false);
+      return;
+    }
+    if (!fileHandle) return;
     const state = permission === "granted";
     if (!state) {
       showBanner("自动保存需要授权", `浏览器没有 “${fileName}” 的写入权限。点击授权后继续。`, true);
@@ -761,6 +1008,10 @@ async function ensurePermission(
 }
 
 async function saveAs(): Promise<void> {
+  if (appMode === "server") {
+    showToast("服务模式按当前文件名保存，不支持另存为", "error");
+    return;
+  }
   if (!store || saving || reloadInFlight || switchInFlight) return;
   const saveStore = store;
   const saveEpoch = documentEpoch;
@@ -841,6 +1092,10 @@ async function saveAs(): Promise<void> {
 }
 
 async function reloadFromFile(): Promise<void> {
+  if (appMode === "server" && serverFile) {
+    await openServerProject(serverFile, false);
+    return;
+  }
   if (!store || !fileHandle) {
     await openProject();
     return;
@@ -913,6 +1168,34 @@ async function showConflict(error: ProjectConflictError): Promise<void> {
   try {
     const choice = await conflictChoice(error.currentRevision);
     if (choice === "reload") {
+      if (appMode === "server" && serverFile) {
+        const file = serverFile;
+        if (!store) return;
+        reloading = true;
+        reloadInFlight = true;
+        window.clearTimeout(saveTimer);
+        closeApplicationDialogs();
+        const reloadStore = store;
+        const reloadEpoch = documentEpoch;
+        const reloadGeneration = reloadStore.generation;
+        const data = await fetchServerProject(file);
+        if (store !== reloadStore || serverFile !== file || documentEpoch !== reloadEpoch) return;
+        if (reloadStore.generation !== reloadGeneration) {
+          showToast("重新加载期间项目已修改，已取消；当前修改仍保留在内存中");
+          return;
+        }
+        const document = parseProjectText(JSON.stringify(data.document));
+        activateDocument(document, {
+          handle: null,
+          serverFile: file,
+          name: file,
+          dirty: false,
+          permission: "granted",
+          savedAt: new Date().toISOString()
+        });
+        showToast("已重新加载服务端版本");
+        return;
+      }
       if (!store || !fileHandle) return;
       reloading = true;
       reloadInFlight = true;
@@ -967,7 +1250,7 @@ function conflictChoice(currentRevision: number | null): Promise<"reload" | "exp
       <h1>文件已被外部修改</h1>
     </header>
     <div class="confirm-body">
-      <p>磁盘上的 revision 是 ${currentRevision ?? "未知"}，本地是 ${store?.snapshot.revision ?? "未知"}。为避免覆盖外部修改，本次保存已暂停。</p>
+      <p>${appMode === "server" ? "服务端" : "磁盘上"}的 revision 是 ${currentRevision ?? "未知"}，本地是 ${store?.snapshot.revision ?? "未知"}。为避免覆盖外部修改，本次保存已暂停。</p>
       <ul class="conflict-list">
         <li>重新加载：丢弃本地未保存修改，读取磁盘版本。</li>
         <li>导出本地副本：保留当前修改，稍后手动合并。</li>
@@ -1003,6 +1286,10 @@ function conflictChoice(currentRevision: number | null): Promise<"reload" | "exp
 }
 
 async function forgetFile(): Promise<void> {
+  if (appMode === "server") {
+    showToast("服务模式由服务器管理项目文件", "error");
+    return;
+  }
   if (!store) return;
   const confirmed = await confirmAction({
     title: "忘记当前文件",
@@ -1220,20 +1507,24 @@ function destroyAllViews(): void {
 }
 
 function updateStatusBar(): void {
-  const fileLabel = fileName ? `${fileName}${fileHandle && permission !== "granted" ? " · 需要授权" : ""}` : "未关联文件";
+  const serverMode = appMode === "server" && serverFile !== null;
+  const fileLabel = fileName
+    ? `${fileName}${serverMode ? " · 服务模式" : fileHandle && permission !== "granted" ? " · 需要授权" : ""}`
+    : "未关联文件";
   byId("file-name").textContent = fileLabel;
   byId("revision-status").textContent = `revision ${store?.snapshot.revision ?? 0}`;
 
   let status = "未保存";
   if (saving) status = "保存中…";
-  else if (!store) status = fileHandle ? "等待授权" : "未打开项目";
-  else if (dirty) status = fileHandle ? (permission === "granted" ? "有未保存修改" : "需要授权后保存") : "未保存到文件";
+  else if (!store) status = serverMode ? "未打开项目" : fileHandle ? "等待授权" : "未打开项目";
+  else if (dirty) status = serverMode ? "有未保存修改" : fileHandle ? (permission === "granted" ? "有未保存修改" : "需要授权后保存") : "未保存到文件";
   else if (savedAt) status = `已保存 ${formatTime(savedAt)}`;
   byId("save-status").textContent = status;
 }
 
 function showWelcome(): void {
   byId("welcome").hidden = false;
+  byId("server-picker").hidden = true;
   byId("workspace").hidden = true;
   byId("stats").hidden = true;
   byId("project-title").textContent = "未打开项目";
@@ -1335,22 +1626,29 @@ async function showError(title: string, error: unknown): Promise<void> {
   });
 }
 
+interface EmbeddedLicenseBundle {
+  notices: string;
+  licenses: { name: string; text: string }[];
+}
+
+function readEmbeddedLicenseBundle(): EmbeddedLicenseBundle | null {
+  const node = document.getElementById("mini-pm-licenses");
+  if (!node?.textContent) return null;
+  try {
+    return JSON.parse(node.textContent) as EmbeddedLicenseBundle;
+  } catch {
+    return null;
+  }
+}
+
 async function showLicenses(): Promise<void> {
+  const notices = readEmbeddedLicenseBundle()?.notices
+    ?.replace(/^# Third-Party Notices\n\n/, "");
   await confirmAction({
     title: "开源许可",
-    message: [
-      "Mini Project Manager 1.1.0",
-      "",
-      "运行时依赖：",
-      "• DHTMLX Gantt Community Edition 10.1.1 — MIT — Copyright (c) 2026 XB Software",
-      "• SortableJS 1.15.7 — MIT",
-      "• xlsx-js-style 1.2.0（SheetJS Community Edition + cell styles）— Apache-2.0",
-      "• Zod 4.6.7 — MIT",
-      "",
-      "构建依赖：Vite、vite-plugin-singlefile — MIT",
-      "",
-      "完整许可证文本随构建产物放在 licenses/ 目录。MIT 允许商业使用、修改和再分发，但需保留版权与许可声明；Apache-2.0 需保留许可证副本。"
-    ].join("\n"),
+    message: notices
+      ? `${notices}\n\n完整许可证文本已内嵌在本 HTML 文件中。`
+      : "完整许可证文本已内嵌在 HTML 文件中。",
     confirmLabel: "关闭",
     hideCancel: true
   });

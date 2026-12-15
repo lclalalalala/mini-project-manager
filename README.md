@@ -8,7 +8,7 @@
 
 ## 版本与更新
 
-当前版本为 **1.1.0**。完整的版本号和更新内容见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本为 **1.3.0**。完整的版本号和更新内容见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 为什么做这个项目
 
@@ -50,9 +50,7 @@ node skill/mini-pm/scripts/init-project.mjs ./my-project --title "我的项目"
 ```text
 my-project/
 ├── project-manager.html
-├── project-data.json
-├── THIRD_PARTY_NOTICES.md
-└── licenses/
+└── project-data.json
 ```
 
 双击 `my-project/project-manager.html`，点击“打开项目”，选择 `project-data.json` 即可。也可以直接点击“载入示例”体验。
@@ -84,20 +82,32 @@ npm run dev
 
 HTML 面板是给人看的，Agent 不需要浏览器就能添加任务、修改负责人、安排排期、编辑里程碑、删除任务分支或重排同级任务。
 
-发布可分发的 skill：
+发布可分发的 skill 到本地 `release/` 目录：
 
 ```bash
-npm run skill:publish
+npm run release
 ```
 
 输出：
 
 ```text
+release/mini-pm-v<version>.zip
+release/manifest.json
 dist/mini-pm/
 dist/mini-pm.zip
 ```
 
-发布包包含 HTML 资源、初始化脚本、校验器、数据模型参考和示例项目。
+脚本会先构建并生成 `dist/mini-pm.zip`，再按 `package.json` 的版本号复制到 `release/`，同时写入 zip 大小和 SHA-256。`release/` 是本地产物目录，不提交到 Git。
+
+发布包包含 HTML 资源、初始化脚本、校验器、数据模型参考和示例项目；完整许可证文本内嵌在 HTML 中。
+
+服务模式：
+
+```bash
+node skill/mini-pm/scripts/serve-project.mjs ./my-project
+```
+
+打开终端打印的地址；单项目直接进入甘特图，多项目显示项目列表供选择。
 
 ## 工作原理
 
@@ -175,13 +185,14 @@ npm run validator:build  # 只重新生成独立校验器
 
 ```bash
 npm run test:validation  # 浏览器 / CLI 校验一致性，不启动浏览器
-npm run test:init        # skill 初始化不覆盖已有通知和许可证文件
+npm run test:init        # skill 初始化只生成 HTML 和 JSON 两个文件
+npm run test:server      # 服务模式发现、项目列表和保存测试
 npm run test:smoke       # 对构建后的 file:// 应用做 Playwright smoke test
 npm run test:save        # 保存期间切换项目 / 编辑的并发回归测试
 ALLOW_REMOTE_SKILL_TEST=1 npm run skill:test  # Pi 功能 E2E + 性能报告
 ```
 
-`npm run test:smoke` 和 `npm run test:save` 需要本机 Chromium；在 macOS 上需要在 Codex 工作区沙箱外执行。
+`npm run test:server`、`npm run test:smoke` 和 `npm run test:save` 需要本机 Chromium；在 macOS 上需要在 Codex 工作区沙箱外执行。
 
 `skill:test` 需要 `pi` CLI 和模型网络访问。它会临时把 shell 工具交给远程模型，因此默认拒绝运行；只在可丢弃的环境中显式设置 `ALLOW_REMOTE_SKILL_TEST=1`。测试会从空目录开始，让 Agent 初始化工作区、创建任务树、安排依赖、修改任务和里程碑、删除分支、重排同级任务并校验结果。
 
@@ -221,4 +232,4 @@ ALLOW_REMOTE_SKILL_TEST=1 npm run skill:test  # Pi 功能 E2E + 性能报告
 
 MIT。详见 [LICENSE](./LICENSE)。
 
-第三方许可证和声明见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) 以及各 `licenses/` 目录。
+第三方许可证和声明见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)；构建产物会在 HTML 中内嵌完整许可证文本。

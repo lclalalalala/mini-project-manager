@@ -1738,6 +1738,43 @@ output {
   font-size: 10px;
 }
 
+.server-project-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.server-project-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.server-project-item:hover {
+  border-color: var(--accent);
+}
+
+.server-project-item strong {
+  display: block;
+  font-size: 13px;
+}
+
+.server-project-meta {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .status-bar {
   display: flex;
   align-items: center;

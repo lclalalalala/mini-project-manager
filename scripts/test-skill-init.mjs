@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { access, mkdtemp, readFile, rm, mkdir, symlink, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, readdir, rm, mkdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,10 +12,6 @@ const tempDir = await mkdtemp(join(tmpdir(), "mini-pm-init-"));
 
 try {
   const projectDir = join(tempDir, "existing");
-  const licensesDir = join(projectDir, "licenses");
-  await mkdir(licensesDir, { recursive: true });
-  await writeFile(join(projectDir, "THIRD_PARTY_NOTICES.md"), "user notice\n", "utf8");
-  await writeFile(join(licensesDir, "zod-LICENSE.md"), "user license\n", "utf8");
 
   const result = spawnSync(
     process.execPath,
@@ -23,9 +19,17 @@ try {
     { encoding: "utf8" }
   );
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  assert.equal(await readFile(join(projectDir, "THIRD_PARTY_NOTICES.md"), "utf8"), "user notice\n");
-  assert.equal(await readFile(join(licensesDir, "zod-LICENSE.md"), "utf8"), "user license\n");
-  assert.equal(JSON.parse(await readFile(join(projectDir, "project-data.json"), "utf8")).project.title, "Existing Project");
+  assert.deepEqual(
+    (await readdir(projectDir)).sort(),
+    ["project-data.json", "project-manager.html"]
+  );
+
+  const duplicate = spawnSync(
+    process.execPath,
+    [initializer, projectDir, "--title", "Duplicate"],
+    { encoding: "utf8" }
+  );
+  assert.notEqual(duplicate.status, 0, "existing files should require --force");
 
   const forceResult = spawnSync(
     process.execPath,
@@ -33,7 +37,10 @@ try {
     { encoding: "utf8" }
   );
   assert.equal(forceResult.status, 0, forceResult.stderr || forceResult.stdout);
-  assert.notEqual(await readFile(join(projectDir, "THIRD_PARTY_NOTICES.md"), "utf8"), "user notice\n");
+  assert.equal(
+    JSON.parse(await readFile(join(projectDir, "project-data.json"), "utf8")).project.title,
+    "Replaced Project"
+  );
 
   const danglingDir = join(tempDir, "dangling");
   const danglingTarget = join(tempDir, "outside-dangling.json");
@@ -60,7 +67,7 @@ try {
   assert.notEqual(forcedSymlinkResult.status, 0, "symlink should be rejected even with --force");
   assert.equal(await readFile(forcedTarget, "utf8"), "keep\n");
 
-  console.log(JSON.stringify({ ok: true, preservedWithoutForce: true }, null, 2));
+  console.log(JSON.stringify({ ok: true, onlyTwoFiles: true }, null, 2));
 } finally {
   await rm(tempDir, { recursive: true, force: true });
 }

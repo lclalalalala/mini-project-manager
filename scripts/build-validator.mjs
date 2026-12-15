@@ -46,11 +46,16 @@ if (/(?:from|require\()\s*["']zod["']/.test(generated)) {
 }
 const banner = [
   "#!/usr/bin/env node",
-  "// Generated from src/cli/validate-project.ts and src/model/validate-document.ts.",
-  "// Do not edit by hand. Run `npm run validator:build` instead."
+  "// Standalone validator."
 ].join("\n");
 
-await writeFile(outputFile, `${banner}\n${generated.replace(/^#!.*\n/, "")}`, "utf8");
+const sourceStripped = generated
+  .replace(/^#!.*\n/, "")
+  .replace(/^\/\/ (?:src|node_modules)\/.*\.(?:ts|js)\n/gm, "")
+  .replace(/^\/\/ @__NO_SIDE_EFFECTS__\n/gm, "")
+  .replace(/\/\*[#@]__PURE__\*\//g, "");
+
+await writeFile(outputFile, `${banner}\n${sourceStripped}`, "utf8");
 await rm(tempDir, { recursive: true, force: true });
 
 console.log(JSON.stringify({

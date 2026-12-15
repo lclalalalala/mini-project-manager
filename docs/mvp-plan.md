@@ -155,7 +155,7 @@ PoC-0 的目标不是做完整 UI，而是尽早暴露：
 
 | 风险 | 等级 | 缓解 |
 | --- | --- | --- |
-| DHTMLX CE 许可证与分发义务 | 已缓解 | 10.1.1 CE 为 MIT；构建产物附带 notices 和 licenses |
+| DHTMLX CE 许可证与分发义务 | 已缓解 | 10.1.1 CE 为 MIT；构建产物在 HTML 中内嵌 notices 和完整许可证文本 |
 | File System Access API 兼容性 | 中 | 下载回退 + 明确提示 |
 | 用户需重新连接数据文件 | 中 | IndexedDB handle + 清晰重连入口 |
 | 外部编辑与浏览器修改冲突 | 高 | revision/hash 检测 + 阻止覆盖 |

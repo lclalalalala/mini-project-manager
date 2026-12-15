@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { access, lstat, mkdir, open, readFile, readdir } from "node:fs/promises";
+import { access, lstat, mkdir, open, readFile } from "node:fs/promises";
 import { constants } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,7 +33,7 @@ const projectFile = join(projectDir, "project-data.json");
 const htmlFile = join(projectDir, "project-manager.html");
 const assetHtml = join(assetsDir, "project-manager.html");
 
-await ensureFile(assetHtml, "Missing HTML asset. Publish or rebuild the skill first.");
+await ensureFile(assetHtml, "Missing HTML asset. Reinstall the skill package.");
 
 if (!options.force) {
   for (const path of [projectFile, htmlFile]) {
@@ -53,8 +53,6 @@ if (existingProjectDir?.isSymbolicLink()) {
 }
 await mkdir(projectDir, { recursive: true });
 await writeSafeFile(htmlFile, await readFile(assetHtml), { force: options.force });
-await copyOptionalFile(join(assetsDir, "THIRD_PARTY_NOTICES.md"), join(projectDir, "THIRD_PARTY_NOTICES.md"));
-await copyOptionalDirectory(join(assetsDir, "licenses"), join(projectDir, "licenses"));
 
 const document = {
   schemaVersion: "1.0.0",
@@ -78,9 +76,9 @@ console.log(JSON.stringify({
   projectId: document.project.id,
   title: document.project.title,
   next: [
-    `node "${join(skillDir, "scripts", "validate-project.mjs")}" "${projectFile}"`,
-    `open "${htmlFile}"`
-  ]
+    `node "${join(skillDir, "scripts", "validate-project.mjs")}" "${projectFile}"`
+  ],
+  humanPreview: `Ask the user to open ${htmlFile} themselves; do not open it.`
 }, null, 2));
 
 function usage(code, message = "") {
@@ -92,8 +90,6 @@ Usage:
 Creates:
   <project-dir>/project-manager.html
   <project-dir>/project-data.json
-  <project-dir>/THIRD_PARTY_NOTICES.md
-  <project-dir>/licenses/
 `.trim());
   process.exit(code);
 }
@@ -121,43 +117,6 @@ async function ensureFile(path, message) {
     await access(path, constants.R_OK);
   } catch {
     throw new Error(`${message}\nExpected: ${path}`);
-  }
-}
-
-async function copyOptionalFile(source, target) {
-  const state = await lstatOrNull(source);
-  if (!state) return;
-  const targetState = await lstatOrNull(target);
-  if (targetState?.isSymbolicLink()) {
-    throw new Error(`Refusing to overwrite symlink: ${target}`);
-  }
-  if (targetState && !options.force) return;
-  await writeSafeFile(target, await readFile(source), { force: options.force });
-}
-
-async function copyOptionalDirectory(source, target) {
-  const sourceState = await lstatOrNull(source);
-  if (!sourceState) return;
-  if (!sourceState.isDirectory()) throw new Error(`Expected a directory: ${source}`);
-  const targetState = await lstatOrNull(target);
-  if (targetState?.isSymbolicLink()) {
-    throw new Error(`Refusing to write through symlink: ${target}`);
-  }
-  if (targetState && !options.force) return;
-  if (targetState && !targetState.isDirectory()) {
-    throw new Error(`Refusing to replace non-directory: ${target}`);
-  }
-  await mkdir(target, { recursive: true });
-  for (const entry of await readdir(source, { withFileTypes: true })) {
-    const childSource = join(source, entry.name);
-    const childTarget = join(target, entry.name);
-    if (entry.isDirectory()) {
-      await copyOptionalDirectory(childSource, childTarget);
-    } else if (entry.isFile()) {
-      await writeSafeFile(childTarget, await readFile(childSource), { force: options.force });
-    } else {
-      throw new Error(`Refusing to copy unsupported entry: ${childSource}`);
-    }
   }
 }
 

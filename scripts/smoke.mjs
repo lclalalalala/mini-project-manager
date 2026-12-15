@@ -32,6 +32,28 @@ try {
   if (await page.locator("html").getAttribute("data-palette") !== "ocean") {
     throw new Error("default palette is not ocean");
   }
+  const embeddedLicenses = await page.evaluate(() => {
+    const node = document.getElementById("mini-pm-licenses");
+    if (!node?.textContent) return null;
+    try {
+      return JSON.parse(node.textContent);
+    } catch {
+      return null;
+    }
+  });
+  if (!embeddedLicenses?.notices?.includes("Runtime dependencies")) {
+    throw new Error("embedded third-party notices missing");
+  }
+  if (embeddedLicenses.licenses?.length !== 4) {
+    throw new Error(`expected 4 embedded licenses, got ${embeddedLicenses.licenses?.length}`);
+  }
+  await page.locator("#licenses-button").click();
+  await page.locator("#confirm-dialog[open]").waitFor({ state: "visible" });
+  const licenseText = await page.locator("#confirm-dialog").textContent();
+  if (!licenseText?.includes("完整许可证文本已内嵌")) {
+    throw new Error("license dialog does not mention embedded full texts");
+  }
+  await page.locator("#confirm-dialog [data-confirm-ok]").click();
   await page.locator("#welcome-demo").click();
   await page.locator("#workspace").waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelectorAll(".task-table tbody tr").length >= 7);
@@ -291,7 +313,6 @@ try {
     throw new Error("dark theme did not activate");
   }
   await page.waitForTimeout(300);
-
   await page.locator("#more-button").click();
   await page.locator("[data-menu-palette='forest']").click();
   if (await page.locator("html").getAttribute("data-palette") !== "forest") throw new Error("palette switch failed");

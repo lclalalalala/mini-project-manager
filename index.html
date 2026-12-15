@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-palette="ocean">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -267,6 +267,20 @@
             <li><strong>甘特图</strong><span>任务条、里程碑、依赖连线</span></li>
             <li><strong>导出</strong><span>CSV 与 Excel .xlsx</span></li>
           </ul>
+        </div>
+      </section>
+
+      <section class="welcome" id="server-picker" hidden>
+        <div class="welcome-card">
+          <p class="eyebrow">服务模式 · 本地项目</p>
+          <h1>选择一个项目</h1>
+          <p class="welcome-lede">
+            服务已在当前文件夹发现多个项目。选择一个项目后直接进入甘特图。
+          </p>
+          <div class="server-project-list" id="server-project-list"></div>
+          <div class="welcome-actions">
+            <button class="btn btn-ghost" id="server-refresh-button" type="button">刷新项目列表</button>
+          </div>
         </div>
       </section>
 

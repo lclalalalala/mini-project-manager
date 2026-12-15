@@ -14,7 +14,23 @@ description: >
 ## Core job
 
 This skill lets an agent edit a project's canonical JSON directly and prove the
-result is valid. The HTML panel is for humans; it is not an agent API.
+result is valid. The HTML panel is for humans; treat it as an opaque, read-only
+template.
+
+## Hard constraints
+
+- The only writable file is `project-data.json`.
+- The only read targets are `project-data.json`, `references/data-model.md`, and
+  `examples/minimal-project.json`.
+- Never open, read, grep, diff, hash, copy, edit, or format
+  `project-manager.html` or `assets/project-manager.html`.
+- Never use a browser, browser automation, or screenshots to preview or verify
+  the project.
+- Do not start the local viewer server unless the user asks; never open its URL.
+- Never run `npm`, build, test, or dev commands.
+- Do not create README, license, notice, script, or other extra files in the
+  project.
+- Validation means running the bundled validator and reaching exit code `0`.
 
 For every project change:
 
@@ -25,8 +41,7 @@ For every project change:
 5. Fix every error and rerun until exit code is `0`.
 6. Report what changed and whether warnings remain.
 
-Do not edit `project-manager.html`. Do not use Playwright, a browser, or a local
-server to change project data. Project edits are JSON edits plus validation.
+Project edits are JSON edits plus validation.
 Do not introduce a backend, database, local helper, or another
 project-management app.
 
@@ -38,6 +53,7 @@ project-management app.
 <skill-dir>/
 ├── assets/project-manager.html
 ├── scripts/init-project.mjs
+├── scripts/serve-project.mjs
 ├── scripts/validate-project.mjs
 ├── references/data-model.md
 └── examples/minimal-project.json
@@ -47,9 +63,10 @@ Read `references/data-model.md` before non-trivial edits: new fields, hierarchy,
 dependencies, migrations, or anything you are unsure about. For a simple
 progress or assignee update, the rules below are sufficient.
 
-Never read the full `assets/project-manager.html`; it is about 2.4 MB and is
-only a human-facing build. Never extract, evaluate, or rewrite its inline
-JavaScript.
+Never open, read, grep, diff, hash, or inspect `assets/project-manager.html` in
+any way; it is an opaque 3.7 MB template. Do not run `cat`, `head`, `tail`,
+`sed`, `rg`, `wc`, `strings`, or `file` on it. Never extract, evaluate, or
+rewrite its inline JavaScript.
 
 ## Create a workspace
 
@@ -82,13 +99,10 @@ Either form creates:
 ```text
 <project-dir>/project-manager.html
 <project-dir>/project-data.json
-<project-dir>/THIRD_PARTY_NOTICES.md
-<project-dir>/licenses/
 ```
 
 Use `--force` only when the user explicitly asks to overwrite an existing
-workspace. Without `--force`, existing `THIRD_PARTY_NOTICES.md` and `licenses/`
-are preserved as-is.
+workspace.
 
 Do not read or grep `init-project.mjs` or `validate-project.mjs`; run them.
 
@@ -136,7 +150,7 @@ Do not read or grep `init-project.mjs` or `validate-project.mjs`; run them.
   and is derived from `start`.
 - A `summary` gets dates and progress from its children. The JSON still needs
   the required `progress` field; set a placeholder such as `0` and let the
-  browser recompute on open. Do not hand-calculate summary dates.
+  app recompute on open. Do not hand-calculate summary dates.
 - `dependsOn` references earlier task IDs and uses `FS`, `SS`, `FF`, or `SF`.
 - `lagUnit` is `calendar` or `working`.
 - `assignee` is at most 80 characters.
@@ -146,7 +160,7 @@ Do not read or grep `init-project.mjs` or `validate-project.mjs`; run them.
 - `priority` is optional and is one of `P0`, `P1`, `P2`, or `P3`.
 
 If deleting a task manually, also delete all descendants and every dependency
-entry that references any removed ID. The browser UI does this automatically;
+entry that references any removed ID. The app UI does this automatically;
 manual JSON edits do not.
 
 ## Common edits
@@ -163,8 +177,8 @@ Minimal example:
 
 ```json
 {
-  "id": "task-build",
-  "title": "Build",
+  "id": "task-plan",
+  "title": "Plan",
   "type": "task",
   "parentId": "task-root",
   "order": 30,
@@ -247,31 +261,29 @@ Use `--json` when another tool or script needs machine-readable output.
 - Exit code `0`: valid.
 - Exit code `1`: errors must be fixed.
 - Errors block the edit.
-- Warnings describe values the browser will normalize; they do not block saving.
+- Warnings describe values the app will normalize; they do not block saving.
 - Typical warnings: summary date fields, `durationDays` that does not match the
   inclusive date range, or a milestone `durationDays` other than 1.
 
-The validator normalizes in memory and does not rewrite the JSON file. The
-browser recomputes summaries when it opens the document.
+The validator normalizes in memory and does not rewrite the JSON file. The app
+recomputes summaries when it opens the document.
 
-`validate-project.mjs` is a generated standalone Node build of the same
-validation pipeline used by the HTML panel. Do not edit the generated file.
-Do not read or grep the generated file; run it.
+`validate-project.mjs` is a standalone validator for the same validation
+pipeline used by the app. Do not edit it.
+Do not read or grep the validator; run it.
 
 ## Human preview
 
-Only when the user asks to view or interact with the panel, tell them to open
+If the user asks to start the local viewer, run:
+
+```bash
+node <skill-dir>/scripts/serve-project.mjs <project-dir>
+```
+
+Give the user the printed URL. If the folder has one project, the page opens
+Gantt directly; if it has several, the user chooses from the project list.
+Do not open the URL, launch a browser, take screenshots, or inspect
 `project-manager.html`.
-
-In Chromium:
-
-1. click “打开项目”
-2. select `project-data.json`
-3. allow read/write access if prompted
-4. use “保存” to write changes back to the same JSON
-
-Other browsers fall back to upload/download. This preview step is optional and
-is never part of the agent's edit loop.
 
 ## References
 
