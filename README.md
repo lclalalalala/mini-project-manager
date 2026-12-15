@@ -8,7 +8,7 @@
 
 ## 版本与更新
 
-当前版本为 **1.3.0**。完整的版本号和更新内容见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本为 **1.3.1**。完整的版本号和更新内容见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 为什么做这个项目
 
