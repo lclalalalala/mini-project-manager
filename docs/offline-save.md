@@ -13,8 +13,7 @@
 
 ```text
 双击 HTML
-  → 点击“打开数据文件”
-  → 选择同目录 project-data.json
+  → 点击“打开数据文件”选择 project-data.json，或把 JSON 拖入窗口
   → 读取 / 解析 / 校验
   → 编辑
   → 写回同一个 JSON（Chromium，已授权）
@@ -41,7 +40,7 @@
 结论：
 
 - **不能**用 `fetch`/XHR 自动读取同目录 JSON；
-- 可以通过文件选择器、文件输入或 File System Access API 读取；
+- 可以通过文件选择器、文件输入、拖放或 File System Access API 读取；
 - 原生文件选择器的实际交互仍需在目标浏览器中人工验收；
 - 保存回同一个文件需要 Chromium 的文件句柄和用户授权。
 
@@ -49,8 +48,8 @@
 
 ### 3.1 Chromium：读取并写回同一个 JSON
 
-1. 用户点击“打开数据文件”；
-2. 调用 `showOpenFilePicker()` 选择 `project-data.json`；
+1. 用户点击“打开数据文件”，或把 `project-data.json` 拖入窗口；
+2. 文件选择器使用 `showOpenFilePicker()`；拖放优先调用 `DataTransferItem.getAsFileSystemHandle()` 保留可写回的文件句柄；
 3. 用 `handle.getFile()` 读取文本；
 4. 解析、校验、渲染；
 5. 保存时用 `handle.createWritable()` 写回同一个文件；
@@ -59,12 +58,14 @@
 
 ### 3.2 Firefox / Safari：读取后下载新副本
 
-1. 用 `<input type="file" accept=".json,application/json">` 读取；
+1. 通过拖放或 `<input type="file" accept=".json,application/json">` 读取；
 2. 解析、校验、渲染；
 3. 保存时把新 JSON 作为下载文件导出；
 4. 用户手工替换原 JSON。
 
 这不是就地保存，界面必须明确提示“已下载新副本”。
+
+拖放事件由浏览器跨 Windows 和 macOS 统一处理。不要依赖系统路径或 MIME 类型：Windows 的 `.json` 文件可能报告空 MIME 类型，应以 `.json` 扩展名和实际解析校验为准。
 
 ### 3.3 零点击模式（不纳入纯浏览器方案）
 

@@ -243,6 +243,16 @@
             应用本身是一个 HTML 文件，项目数据保存在同目录的 JSON 中。打开文件后即可管理任务、看板和甘特图；
             Chromium 会在你授权后写回原文件。
           </p>
+          <div class="welcome-drop-target" id="welcome-drop-target">
+            <span class="welcome-drop-icon" aria-hidden="true">
+              <svg class="icon"><use href="#icon-upload"></use></svg>
+            </span>
+            <span class="welcome-drop-copy">
+              <strong>将项目 JSON 拖到这里</strong>
+              <span>从 Windows 资源管理器或 macOS 访达拖入，松开即可打开</span>
+            </span>
+            <span class="welcome-drop-badge">.json</span>
+          </div>
           <div class="welcome-actions">
             <button class="btn btn-primary btn-large" id="welcome-new" type="button">
               <svg class="icon" aria-hidden="true"><use href="#icon-file-plus"></use></svg>
@@ -300,6 +310,29 @@
     </div>
 
     <input id="file-input" type="file" accept="application/json,.json" hidden />
+
+    <div
+      class="file-drop-overlay"
+      id="file-drop-overlay"
+      data-state="ready"
+      aria-hidden="true"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="file-drop-card">
+        <div class="file-drop-visual" aria-hidden="true">
+          <svg class="icon file-drop-upload-icon"><use href="#icon-upload"></use></svg>
+          <span class="file-drop-spinner"></span>
+        </div>
+        <p class="file-drop-eyebrow">拖入文件</p>
+        <strong id="file-drop-title">松开即可打开 JSON</strong>
+        <p id="file-drop-description">从访达或资源管理器拖入，文件仅在本地读取</p>
+        <span class="file-drop-trust">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#icon-check"></use></svg>
+          文件仅在本地读取，不会上传
+        </span>
+      </div>
+    </div>
 
     <dialog class="dialog" id="task-dialog"></dialog>
     <dialog class="dialog dialog-sm" id="confirm-dialog"></dialog>

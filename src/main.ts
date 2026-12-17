@@ -26,6 +26,7 @@ import {
 import { buildCsv, buildXlsx, exportFilename } from "./export";
 import { openTaskDialog as showTaskDialog } from "./task-form";
 import { createDemoDocument } from "./demo";
+import { bindProjectFileDrop, type DroppedProjectFile } from "./file-drop";
 import { resetListView, renderListView } from "./views/list";
 import { destroyBoardView, isBoardDragging, renderBoardView } from "./views/board";
 import { destroyGantt, renderGanttView } from "./views/gantt";
@@ -86,6 +87,13 @@ void boot();
 
 async function boot(): Promise<void> {
   bindEvents();
+  bindProjectFileDrop({
+    canOpen: () => appMode === "local",
+    unavailableMessage: "服务模式由服务器管理项目文件；拖入打开仅支持本地文件模式",
+    onOpen: openDroppedProject,
+    onReject: (message) => showToast(message, "error"),
+    onFailure: (error) => void showError("无法打开拖入的项目", error)
+  });
   initTheme();
   initPalette();
   setView(currentView, false);
@@ -481,6 +489,74 @@ async function openProject(): Promise<void> {
   } catch (error) {
     if (isAbortError(error)) return;
     await showError("无法打开项目", error);
+  } finally {
+    switchInFlight = false;
+    if (dirty && store === openStore) scheduleAutoSave();
+  }
+}
+
+async function openDroppedProject(dropped: DroppedProjectFile): Promise<void> {
+  cancelPendingRestore();
+  if (appMode === "server") {
+    showToast("服务模式不支持拖入打开；请切换到本地文件模式", "error");
+    return;
+  }
+  if (switchInFlight) {
+    showToast("正在打开其他项目，请稍候", "error");
+    return;
+  }
+  if (dirty && !(await confirmDiscard("打开拖入的文件"))) return;
+
+  const openEpoch = documentEpoch;
+  const openStore = store;
+  const openEditRevision = openStore?.editRevision ?? 0;
+  const unchanged = (): boolean =>
+    documentEpoch === openEpoch
+    && store === openStore
+    && (!openStore || openStore.editRevision === openEditRevision);
+  switchInFlight = true;
+  window.clearTimeout(saveTimer);
+  try {
+    const document = parseProjectText(dropped.text);
+    if (!unchanged()) {
+      showToast("打开期间当前项目已修改，已取消打开");
+      return;
+    }
+
+    let state: FileState["permission"] = "unavailable";
+    if (dropped.handle) {
+      state = await queryPermission(dropped.handle);
+      if (state === "prompt") {
+        try {
+          state = await requestPermission(dropped.handle);
+        } catch {
+          state = "prompt";
+        }
+      }
+      if (!unchanged()) {
+        showToast("打开期间当前项目已修改，已取消打开");
+        return;
+      }
+    }
+
+    activateDocument(document, {
+      handle: dropped.handle,
+      name: dropped.name,
+      dirty: dropped.handle === null,
+      permission: dropped.handle ? state : "unavailable",
+      savedAt: dropped.handle ? new Date().toISOString() : null
+    });
+    if (dropped.handle) {
+      await rememberHandle(dropped.handle);
+      if (state !== "granted") {
+        showBanner("需要写入权限", `已读取 ${dropped.name}；保存前需要授权写入。`, true);
+      }
+      showToast(`已打开 ${dropped.name}`);
+    } else {
+      showToast("已读取 JSON；当前浏览器不支持就地写回，保存会下载新副本");
+    }
+  } catch (error) {
+    await showError("无法打开拖入的项目", error);
   } finally {
     switchInFlight = false;
     if (dirty && store === openStore) scheduleAutoSave();

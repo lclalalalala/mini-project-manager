@@ -53,7 +53,7 @@ my-project/
 └── project-data.json
 ```
 
-双击 `my-project/project-manager.html`，点击“打开项目”，选择 `project-data.json` 即可。也可以直接点击“载入示例”体验。
+双击 `my-project/project-manager.html`，点击“打开项目”选择 `project-data.json`，或直接把 JSON 从 Windows 资源管理器 / macOS 访达拖入页面即可。也可以直接点击“载入示例”体验。
 
 ### 从源码构建
 
@@ -124,7 +124,7 @@ project-manager.html                 project-data.json
         └─ CSV / XLSX 导出
 ```
 
-浏览器只有在用户选择文件或授权后才能读写 JSON，不能静默发现同目录文件。Chromium 可以记住文件句柄并在下次打开时重新申请写权限；其他浏览器会下载新的 JSON 副本。
+浏览器只有在用户选择、拖入文件或授权后才能读写 JSON，不能静默发现同目录文件。Chromium 拖入 JSON 后可以继续写回原文件，并记住文件句柄；其他浏览器会下载新的 JSON 副本。
 
 浏览器和 Node 校验器共用同一份源码：
 

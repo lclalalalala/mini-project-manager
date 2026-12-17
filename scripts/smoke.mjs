@@ -517,6 +517,138 @@ try {
   if (saved.tasks.length !== 1) throw new Error(`cascade delete left ${saved.tasks.length} tasks`);
   if (saved.tasks[0].dependsOn.length !== 0) throw new Error("cascade delete left dangling dependencies");
 
+  const dropContext = await browser.newContext({
+    viewport: { width: 1280, height: 900 }
+  });
+  const dropPage = await dropContext.newPage();
+  dropPage.on("request", (request) => requests.push(request.url()));
+  dropPage.on("console", (message) => {
+    if (message.type() === "error") errors.push(`console: ${message.text()}`);
+  });
+  dropPage.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  await dropPage.goto(appUrl, { waitUntil: "load" });
+  await dropPage.locator("#welcome-drop-target").waitFor({ state: "visible" });
+  const welcomeDropText = await dropPage.locator("#welcome-drop-target").textContent();
+  if (!welcomeDropText?.includes("将项目 JSON 拖到这里")) {
+    throw new Error("welcome drop target hint missing");
+  }
+
+  const demoText = await readFile(samplePath, "utf8");
+  await dropPage.evaluate((text) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([text], "demo-project.json", { type: "" }));
+    window.dispatchEvent(new DragEvent("dragenter", {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer
+    }));
+    window.dispatchEvent(new DragEvent("dragover", {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer
+    }));
+  }, demoText);
+  await dropPage.waitForFunction(() =>
+    document.getElementById("file-drop-overlay")?.classList.contains("is-visible"));
+  const readyOverlay = await dropPage.evaluate(() => ({
+    state: document.getElementById("file-drop-overlay")?.dataset.state,
+    title: document.getElementById("file-drop-title")?.textContent
+  }));
+  if (readyOverlay.state !== "ready" || readyOverlay.title !== "松开即可打开 JSON") {
+    throw new Error(`drop overlay ready state mismatch: ${JSON.stringify(readyOverlay)}`);
+  }
+  await dropPage.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(["{}"], "demo-project.json", { type: "application/json" }));
+    window.dispatchEvent(new DragEvent("dragleave", {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer
+    }));
+  });
+  await dropPage.waitForFunction(() =>
+    !document.getElementById("file-drop-overlay")?.classList.contains("is-visible"));
+
+  await dropPage.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(["notes"], "notes.txt", { type: "text/plain" }));
+    window.dispatchEvent(new DragEvent("drop", {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer
+    }));
+  });
+  await dropPage.waitForFunction(() =>
+    document.getElementById("toast")?.textContent?.includes("只能打开 .json"));
+
+  await dropPage.evaluate((text) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([text], "one.json", { type: "application/json" }));
+    dataTransfer.items.add(new File([text], "two.json", { type: "application/json" }));
+    window.dispatchEvent(new DragEvent("drop", {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer
+    }));
+  }, demoText);
+  await dropPage.waitForFunction(() =>
+    document.getElementById("toast")?.textContent?.includes("一次只能打开一个"));
+
+  await dropPage.evaluate((text) => {
+    const file = new File([text], "dropped-project.json", { type: "" });
+    const handle = {
+      kind: "file",
+      name: file.name,
+      __mpmFakeHandle: true,
+      getFile: async () => file
+    };
+    const originalPut = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, ...args) {
+      return originalPut.call(
+        this,
+        value && value.__mpmFakeHandle ? "fake-drop-handle" : value,
+        ...args
+      );
+    };
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(file);
+    Object.defineProperty(DataTransferItem.prototype, "getAsFileSystemHandle", {
+      configurable: true,
+      value: async () => handle
+    });
+    window.dispatchEvent(new DragEvent("drop", {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer
+    }));
+  }, demoText);
+  await dropPage.locator("#workspace").waitFor({ state: "visible" });
+  await dropPage.waitForFunction(() =>
+    document.getElementById("toast")?.textContent?.includes("已打开 dropped-project.json"));
+  if (!(await dropPage.locator("#file-name").textContent())?.includes("dropped-project.json")) {
+    throw new Error("dropped file handle was not activated");
+  }
+
+  await dropPage.evaluate((text) => {
+    const file = new File([text], "fallback-project.json", { type: "" });
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(file);
+    Object.defineProperty(DataTransferItem.prototype, "getAsFileSystemHandle", {
+      configurable: true,
+      value: async () => null
+    });
+    window.dispatchEvent(new DragEvent("drop", {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer
+    }));
+  }, demoText);
+  await dropPage.waitForFunction(() =>
+    document.getElementById("toast")?.textContent?.includes("当前浏览器不支持就地写回"));
+  if (!(await dropPage.locator("#file-name").textContent())?.includes("fallback-project.json")) {
+    throw new Error("fallback dropped file was not activated");
+  }
+
   const external = requests.filter((url) => /^https?:/i.test(url));
   if (external.length) throw new Error(`external network requests: ${external.join(", ")}`);
   if (errors.length) throw new Error(errors.join("\n"));
